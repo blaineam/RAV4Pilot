@@ -11,7 +11,7 @@ Ecu = structs.CarParams.Ecu
 SteerControlType = structs.CarParams.SteerControlType
 RAV4_2023_EPS = FW_VERSIONS[CAR.TOYOTA_RAV4_TSS2_2023][(Ecu.eps, 0x7a1, None)]
 LKA_EPS = sorted(RAV4_LKA_EPS_FW)[0]
-LTA_EPS = next(fw for fw in RAV4_2023_EPS if fw not in RAV4_LKA_EPS_FW)
+LTA_EPS = next((fw for fw in RAV4_2023_EPS if fw not in RAV4_LKA_EPS_FW), b'8965B0R99000\x00\x00\x00\x00\x00\x00')  # any unlisted EPS
 RAV4_2022_EPS = FW_VERSIONS[CAR.TOYOTA_RAV4_TSS2_2022][(Ecu.eps, 0x7a1, None)][0]
 
 
