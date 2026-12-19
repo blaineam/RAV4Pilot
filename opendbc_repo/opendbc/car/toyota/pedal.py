@@ -4,7 +4,7 @@ from opendbc.can import CANParser
 from opendbc.car.toyota.pedal_composite import AVALON_ADVERT_PEDAL_WORD
 from opendbc.car.toyota.toyotacan import toyota_checksum
 from opendbc.car import structs, CanData
-from opendbc.car.toyota.values import ARS510_RADAR_CAR, CAR, ToyotaFlags, MIN_ACC_SPEED, PEDAL_TRANSITION
+from opendbc.car.toyota.values import ARS510_RADAR_CAR, CAR, ToyotaFlags, MIN_ACC_SPEED, PEDAL_TRANSITION, angle_steering
 
 LONG_WORD = 0x2049
 STOCK_WORD = 0x2249
@@ -29,8 +29,8 @@ CAMERA_PEDAL_CARS = frozenset((
 RADAR_PEDAL_CARS = frozenset((CAR.TOYOTA_CHR_TSS2, CAR.TOYOTA_RAV4_TSS2_2022, CAR.TOYOTA_RAV4_TSS2_2023))
 ANGLE_PEDAL_CARS = frozenset((CAR.TOYOTA_RAV4_TSS2_2023,))
 
-def long_word(candidate):
-  return 0x2449 if candidate in ANGLE_PEDAL_CARS else LONG_WORD
+def long_word(cp):
+  return 0x2449 if cp.carFingerprint in ANGLE_PEDAL_CARS and angle_steering(cp) else LONG_WORD
 
 
 def checksum(data):
@@ -83,7 +83,7 @@ def configured(cp):
     if cp.openpilotLongitudinalControl:
       required |= ToyotaFlags.DISABLE_RADAR
     allowed |= required
-  angle = cp.carFingerprint in ANGLE_PEDAL_CARS
+  angle = cp.carFingerprint in ANGLE_PEDAL_CARS and angle_steering(cp)  # not on LKA (values.RAV4_LKA_EPS_FW)
   if angle:
     required |= ToyotaFlags.ANGLE_CONTROL
     allowed |= ToyotaFlags.ANGLE_CONTROL
@@ -95,7 +95,7 @@ def configured(cp):
   config = cp.safetyConfigs[0]
   return (cp.flags & required == required and not int(cp.flags) & ~int(allowed) and
           config.safetyModel == structs.CarParams.SafetyModel.toyota and
-          config.safetyParam == (long_word(cp.carFingerprint) | (0 if cp.openpilotLongitudinalControl else 0x200)))
+          config.safetyParam == (long_word(cp) | (0 if cp.openpilotLongitudinalControl else 0x200)))
 
 
 def prepare_stock(cp):
@@ -105,7 +105,7 @@ def prepare_stock(cp):
   if not configured(cp):
     return False
   cp.openpilotLongitudinalControl = False
-  cp.safetyConfigs[0].safetyParam = long_word(cp.carFingerprint) | 0x200
+  cp.safetyConfigs[0].safetyParam = long_word(cp) | 0x200
   if cp.carFingerprint in RADAR_PEDAL_CARS:
     cp.flags &= ~int(ToyotaFlags.DISABLE_RADAR)
   cp.autoResumeSng = False

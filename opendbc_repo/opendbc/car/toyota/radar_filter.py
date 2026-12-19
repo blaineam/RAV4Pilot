@@ -1,6 +1,6 @@
 """Dom's bus-0 radar CAN-filter paths for qualified RAV4, Camry and C-HR configurations."""
 from opendbc.car import structs
-from opendbc.car.toyota.values import CAR, ToyotaFlags
+from opendbc.car.toyota.values import CAR, ToyotaFlags, angle_steering
 
 LONG_WORD = 0x1449
 STOCK_WORD = 0x1649
@@ -42,15 +42,22 @@ def hardware_supported(candidate, fingerprint):
                   for bus, frames in fingerprint.items()))
 
 
+def profile(cp):
+  # A RAV4 2023-25 on LKA (values.RAV4_LKA_EPS_FW) steers by torque, like the 2022
+  if cp.carFingerprint == CAR.TOYOTA_RAV4_TSS2_2023 and not angle_steering(cp):
+    return PROFILES[CAR.TOYOTA_RAV4_TSS2_2022]
+  return PROFILES.get(cp.carFingerprint)
+
+
 def configured(cp):
   from opendbc.car.toyota.pedal_composite import parent_cp
   cp = parent_cp(cp)
-  profile = PROFILES.get(cp.carFingerprint) if cp is not None else None
-  return bool(profile is not None and cp.brand == 'toyota' and
+  profile_ = profile(cp) if cp is not None else None
+  return bool(profile_ is not None and cp.brand == 'toyota' and
               cp.flags & ToyotaFlags.RADAR_CAN_FILTER and not cp.flags & ToyotaFlags.DISABLE_RADAR and
-              cp.steerControlType == profile[0] and len(cp.safetyConfigs) == 1 and
+              cp.steerControlType == profile_[0] and len(cp.safetyConfigs) == 1 and
               cp.safetyConfigs[0].safetyModel == structs.CarParams.SafetyModel.toyota and
-              cp.safetyConfigs[0].safetyParam == (profile[1] if cp.openpilotLongitudinalControl else profile[2]))
+              cp.safetyConfigs[0].safetyParam == (profile_[1] if cp.openpilotLongitudinalControl else profile_[2]))
 
 
 def camry_se_idle_contract(cp):
@@ -71,6 +78,6 @@ def prepare_stock(cp):
   if not configured(cp):
     return False
   cp.openpilotLongitudinalControl = False
-  cp.safetyConfigs[0].safetyParam = PROFILES[cp.carFingerprint][2]
+  cp.safetyConfigs[0].safetyParam = profile(cp)[2]
   cp.autoResumeSng = False
   return True

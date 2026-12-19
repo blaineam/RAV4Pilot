@@ -295,7 +295,7 @@ class CarInterface(CarInterfaceBase):
     from opendbc.car.toyota import pedal
     if ret.openpilotLongitudinalControl and pedal.hardware_supported(candidate, fingerprint, car_fw):
       ret.flags |= int(ToyotaFlags.GAS_INTERCEPTOR)
-      ret.safetyConfigs[0].safetyParam = pedal.long_word(candidate)
+      ret.safetyConfigs[0].safetyParam = pedal.long_word(ret)
     if composite_pedal:
       if legacy_prius_pedal:
         dsu_bypass.apply(ret)

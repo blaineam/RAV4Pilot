@@ -1,7 +1,7 @@
 """Eight-byte EPS smartDSU ownership, separate from EPS5 and radar advertisements."""
 
 from opendbc.car import structs
-from opendbc.car.toyota.values import ARS510_RADAR_CAR, CAR, ToyotaFlags
+from opendbc.car.toyota.values import ARS510_RADAR_CAR, CAR, ToyotaFlags, angle_steering
 
 CARS = frozenset(
   (
@@ -31,8 +31,9 @@ CARS = frozenset(
 WORDS = frozenset((0x8049, 0x8249, 0x8449, 0x8649))
 
 
-def words(candidate):
-  return (0x8449, 0x8649) if candidate == CAR.TOYOTA_RAV4_TSS2_2023 else (0x8049, 0x8249)
+def words(cp):
+  # LTA adds ToyotaSafetyFlags.LTA (0x400); a RAV4 2023-25 on LKA (values.RAV4_LKA_EPS_FW) has the torque words
+  return (0x8449, 0x8649) if angle_steering(cp) else (0x8049, 0x8249)
 
 
 def hardware_supported(candidate, fingerprint, car_fw):
@@ -67,7 +68,7 @@ def apply(cp, alpha_long):
   gated = bool(cp.flags & (ToyotaFlags.NO_DSU | ToyotaFlags.RADAR_ACC))
   cp.alphaLongitudinalAvailable = gated
   cp.openpilotLongitudinalControl = bool(alpha_long or not gated or cp.flags & ToyotaFlags.TSS2 and not cp.flags & ToyotaFlags.RADAR_ACC)
-  cp.safetyConfigs[0].safetyParam = words(cp.carFingerprint)[not cp.openpilotLongitudinalControl]
+  cp.safetyConfigs[0].safetyParam = words(cp)[not cp.openpilotLongitudinalControl]
 
 
 def configured(cp):
@@ -91,13 +92,15 @@ def configured(cp):
   allowed = required | int(ToyotaFlags.HYBRID | ToyotaFlags.HAS_BSM)
   if cp.carFingerprint in ARS510_RADAR_CAR:
     allowed |= int(ToyotaFlags.ARS510_RADAR)
-  expected_type = structs.CarParams.SteerControlType.angle if cp.carFingerprint == CAR.TOYOTA_RAV4_TSS2_2023 else structs.CarParams.SteerControlType.torque
+  if cp.carFingerprint == CAR.TOYOTA_RAV4_TSS2_2023 and not angle_steering(cp):
+    required &= ~int(ToyotaFlags.ANGLE_CONTROL)  # on LKA (values.RAV4_LKA_EPS_FW)
+  expected_type = structs.CarParams.SteerControlType.angle if angle_steering(cp) else structs.CarParams.SteerControlType.torque
   return bool(
     cp.flags & required == required
     and not int(cp.flags) & ~allowed
     and cp.steerControlType == expected_type
     and cp.safetyConfigs[0].safetyModel == structs.CarParams.SafetyModel.toyota
-    and cp.safetyConfigs[0].safetyParam == words(cp.carFingerprint)[not cp.openpilotLongitudinalControl]
+    and cp.safetyConfigs[0].safetyParam == words(cp)[not cp.openpilotLongitudinalControl]
   )
 
 
@@ -108,6 +111,6 @@ def prepare_stock(cp):
   if not configured(cp):
     return False
   cp.openpilotLongitudinalControl = False
-  cp.safetyConfigs[0].safetyParam = words(cp.carFingerprint)[1]
+  cp.safetyConfigs[0].safetyParam = words(cp)[1]
   cp.autoResumeSng = False
   return True
