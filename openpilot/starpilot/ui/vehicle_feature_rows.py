@@ -46,6 +46,13 @@ def vehicle_rows(self, *, parked, configurable, system_long) -> list[FeatureRow]
                          configurable and parked and self.authority("vehicle") and self.authority("parked_preferences"),
                          "Read compatible Prius blind-spot sensors while driving. Applies after the next startup.")
     rows.append(replace(row, available=row.available and self._readable("ToyotaEnhancedBsm"), capability=bsm_capability))
+  lka_capability = self._toyota_lka_capability()
+  if lka_capability is not None:
+    row = self._bool_row("ToyotaLkaSteering", "LKA Steering",
+                         configurable and parked and self.authority("vehicle") and self.authority("parked_preferences"),
+                         "Steer by torque (LKA) like the 2022 RAV4 instead of by angle (LTA). Offered only for steering " +
+                         "firmware known to accept it. Applies after the next startup.")
+    rows.append(replace(row, available=row.available and self._readable("ToyotaLkaSteering"), capability=lka_capability))
   sng_capability = self._toyota_sng_capability()
   if sng_capability is not None:
     row = self._bool_row("SNGHack", "Stop-and-Go Hack",

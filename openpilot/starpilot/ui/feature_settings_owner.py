@@ -583,6 +583,30 @@ class FeatureSettingsOwner:
     return commit_exact(self.params, key="ToyotaEnhancedBsm", max_bytes=8, raw=b"1" if request.value == "On" else b"0",
                         expected=request.expected, authorized=authorized, temp_prefix=".toyota-bsm-").verified
 
+  def _toyota_lka_capability(self) -> tuple | None:
+    from opendbc.car.toyota import lka_steering
+    cp = self.vehicle_params()
+    try:
+      # offered on a listed LTA car, and kept while selected so it can be turned off again
+      if cp is None or not (lka_steering.supported(cp) or lka_steering.selected(cp)):
+        return None
+      return (str(cp.carFingerprint), str(cp.carVin),
+              tuple(sorted(bytes(fw.fwVersion) for fw in cp.carFw if str(fw.ecu) == "eps")))
+    except (AttributeError, TypeError, ValueError):
+      return None
+
+  def _apply_toyota_lka(self, request: FeatureSettingsRequest) -> bool:
+    if not request.confirmation or request.value not in ("Off", "On") or request.dependencies:
+      return False
+
+    def authorized() -> bool:
+      return (bool(request.vehicle_fingerprint) and self.vehicle_fingerprint() == request.vehicle_fingerprint and
+              request.capability is not None and request.capability == self._toyota_lka_capability() and
+              self.authority("vehicle") and self.authority("parked_preferences") and request.expected in (None, b"0", b"1"))
+
+    return commit_exact(self.params, key="ToyotaLkaSteering", max_bytes=8, raw=b"1" if request.value == "On" else b"0",
+                        expected=request.expected, authorized=authorized, temp_prefix=".toyota-lka-").verified
+
   def _auto_hold_capability(self) -> tuple | None:
     cp = self.vehicle_params()
     if getattr(cp, "brand", None) != "toyota":
@@ -952,6 +976,7 @@ class FeatureSettingsOwner:
       if (kona_radar_capability(self) is not None or
           self._long_pitch_capability() is not None or self._bolt_disable_capability() is not None or
           self._auto_hold_capability() is not None or self._enhanced_bsm_capability() is not None or
+          self._toyota_lka_capability() is not None or
           self._toyota_dash_gap_capability() is not None or
           self._toyota_sng_capability() is not None or self._jeep_hold_capability() is not None or
           self._pacifica_eco_capability() is not None or
@@ -1513,6 +1538,8 @@ class FeatureSettingsOwner:
       return self._apply_toyota_dash_gap(request)
     if key == "ToyotaEnhancedBsm":
       return self._apply_enhanced_bsm(request)
+    if key == "ToyotaLkaSteering":
+      return self._apply_toyota_lka(request)
     if key == "ToyotaAutoHold":
       return self._apply_auto_hold(request)
     if key == PLANNER_SELECTION_KEY:

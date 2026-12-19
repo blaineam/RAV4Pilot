@@ -34,6 +34,7 @@ class VehicleStartupPreferences:
   controller_enabled: bool = field(default=True, kw_only=True)
   toyota_auto_hold: bool = False
   toyota_enhanced_bsm: bool = field(default=False, kw_only=True)
+  toyota_lka_steering: bool = field(default=False, kw_only=True)
   toyota_sng: bool = field(default=False, kw_only=True)
   jeep_brake_hold: bool = field(default=False, kw_only=True)
   pacifica_hybrid_eco_mph: int = field(default=0, kw_only=True)
@@ -152,6 +153,8 @@ class VehicleStartupPreferences:
                tesla_screen_brake=screen_brake, tesla_cooperative=cooperative, tesla_speed_sync=speed_sync, toyota_auto_hold=toyota,
                toyota_enhanced_bsm=bool(enabled and readable and safe in (None, b"0") and
                                         read_saved(params, "ToyotaEnhancedBsm", 8) == (b"1", True)),
+               toyota_lka_steering=bool(enabled and readable and safe in (None, b"0") and
+                                        read_saved(params, "ToyotaLkaSteering", 8) == (b"1", True)),
                toyota_sng=bool(enabled and readable and safe in (None, b"0") and
                                read_saved(params, "SNGHack", 8) == (b"1", True)), jeep_brake_hold=jeep_hold,
                pacifica_hybrid_eco_mph=pacifica_eco,
@@ -219,6 +222,10 @@ class VehicleStartupPreferences:
       prepare_disable_longitudinal(cp, True)
 
   def prepare(self, cp, *, fingerprints=None):
+    if cp.brand == "toyota":
+      # first: the steering type sets the safety words the Toyota contracts below check
+      from opendbc.car.toyota import lka_steering
+      lka_steering.prepare(cp, self.toyota_lka_steering, fingerprints)
     from opendbc.car.volkswagen.meb_modes import prepare_stock as prepare_meb_stock
     prepare_meb_stock(cp, self.disable_bolt_long or self.vw_stock_long)
     from opendbc.car.hyundai.software_cruise import prepare as prepare_hyundai_software_cruise

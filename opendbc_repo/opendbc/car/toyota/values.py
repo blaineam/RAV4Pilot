@@ -654,3 +654,22 @@ def stopping_decel_rate(CP):
 
 # radar-ACC cars (RAV4 2022-25, C-HR, Yaris) have a Continental ARS510 radar; its ACC target is the radar lead
 ARS510_RADAR_CAR = {car for car in CAR if car.config.flags & ToyotaFlags.RADAR_ACC}
+
+# RAV4 2023-25 EPS firmware that also follows STEERING_LKA torque like the 2022 RAV4. The stock camera steers these by LTA
+# and so does openpilot; the owner can choose LKA instead (lka_steering.py). LKA tracks as well as LTA and the driver can
+# lean on the wheel without LTA's cut-off at MAX_LTA_DRIVER_TORQUE_ALLOWANCE. Add a firmware only after a drive confirms
+# the EPS reports LKA_STATE active (5) under openpilot torque without faults.
+#  - 8965B42371: hours of LKA driving without EPS faults (ds-sebastian's Toyota research)
+RAV4_LKA_EPS_FW = frozenset({
+  b'8965B42371\x00\x00\x00\x00\x00\x00',
+})
+
+
+def rav4_lka_eps(candidate, car_fw) -> bool:
+  # Every EPS firmware reported must be on the list: a car with an unlisted EPS keeps LTA
+  eps = [bytes(fw.fwVersion) for fw in car_fw if fw.ecu == Ecu.eps]
+  return candidate == CAR.TOYOTA_RAV4_TSS2_2023 and len(eps) > 0 and all(fw in RAV4_LKA_EPS_FW for fw in eps)
+
+
+def angle_steering(cp) -> bool:
+  return bool(cp.flags & ToyotaFlags.ANGLE_CONTROL)
