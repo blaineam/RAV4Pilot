@@ -79,6 +79,12 @@ def get_long_tune(CP, params):
                        rate=1 / (DT_CTRL * 3))
 
 
+def get_safety_CP():
+  # The LTA lateral accel and jerk limits use the TOYOTA_RAV4_TSS2_2023 vehicle model, matching TOYOTA_STEERING_PARAMS in safety
+  from opendbc.car.toyota.interface import CarInterface
+  return CarInterface.get_non_essential_params("TOYOTA_RAV4_TSS2_2023")
+
+
 class CarController(CarControllerBase):
   def __init__(self, dbc_names, CP):
     super().__init__(dbc_names, CP)
@@ -94,7 +100,8 @@ class CarController(CarControllerBase):
     self.rav4h_filter_input = None
     self.advert_filter_input = None
     self.params = CarControllerParams(self.CP)
-    self.VM = VehicleModel(self.CP)
+    # Vehicle model for LTA lateral limiting, the same one safety uses
+    self.VM = VehicleModel(get_safety_CP())
     self.last_torque = 0
     self.last_angle = 0
     self.lta_active = False
@@ -300,7 +307,7 @@ class CarController(CarControllerBase):
       # If using LTA control, disable LKA and set steering angle command
       apply_torque = 0
       apply_steer_req = False
-      if self.frame % 2 == 0:
+      if self.frame % self.params.STEER_STEP == 0:
         # EPS uses the torque sensor angle to control with, offset to compensate
         steering_angle = CS.out.steeringAngleDeg + CS.out.steeringAngleOffsetDeg
         apply_angle = actuators.steeringAngleDeg + CS.out.steeringAngleOffsetDeg

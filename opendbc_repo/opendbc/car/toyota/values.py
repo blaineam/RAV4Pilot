@@ -40,6 +40,9 @@ class CarControllerParams:
   LTA_RELEASE_FRAMES = 25  # 0.5 s of STEERING_LTA frames
 
   def __init__(self, CP):
+    if CP.steerControlType == CarParams.SteerControlType.angle:
+      self.STEER_STEP = 2  # STEERING_LTA is sent at 50 Hz
+
     if CP.flags & (ToyotaFlags.RAISED_ACCEL_LIMIT | ToyotaFlags.GAS_INTERCEPTOR):
       self.ACCEL_MAX = 2.0
     else:
