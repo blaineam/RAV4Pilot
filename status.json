@@ -545,5 +545,27 @@
     "04fef236c Fix Tesla control recovery, stale tap edits and settings guidance",
     "912a1dd84 Tests: Tesla Wheel Controls and Vehicle pages",
     "50693efe9 Tesla: clearer Wheel Controls and Vehicle pages"
-  ]
+  ],
+  "suites": {
+    "tests": {
+      "status": "completed",
+      "result": "failure",
+      "failed_jobs": [
+        "static analysis",
+        "vehicle contracts (interfaces)",
+        "custom pytest (4)",
+        "vehicle contracts (safety-debug)",
+        "complete custom pytest catalog"
+      ],
+      "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51422871402"
+    },
+    "safety qualification": {
+      "status": "completed",
+      "result": "failure",
+      "failed_jobs": [
+        "coverage"
+      ],
+      "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51422875200"
+    }
+  }
 }
