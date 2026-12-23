@@ -1,17 +1,17 @@
 {
   "state": "ready",
   "version": "7.1.4",
-  "branch": "upstream-sync/b30674c9d-35dedc3c2",
+  "branch": "upstream-sync/b30674c9d-e14c25551",
   "merge": "merged",
   "build": "success",
   "toyota_tests": "success",
   "own_changes_intact": "true",
   "conflicts": [],
-  "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51420983985",
-  "checked": "2026-12-23T19:48:08+00:00",
+  "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51433327336",
+  "checked": "2026-12-23T20:53:56+00:00",
   "upstream": "b30674c9d9f14757ab8899d3749056b8e16559b5",
-  "rav4pilot": "35dedc3c2610393f42c16ab5387436b2450ad4ec",
-  "commit": "971f5b8f34759bfca24942e32562080a114364f8",
+  "rav4pilot": "e14c255515bd7bf468e0d4066fa9e1508b35a305",
+  "commit": "b556689da5b9449870e60436a24329dced936019",
   "files_changed": 878,
   "needs_look": {
     "Toyota code": [
@@ -545,27 +545,5 @@
     "04fef236c Fix Tesla control recovery, stale tap edits and settings guidance",
     "912a1dd84 Tests: Tesla Wheel Controls and Vehicle pages",
     "50693efe9 Tesla: clearer Wheel Controls and Vehicle pages"
-  ],
-  "suites": {
-    "tests": {
-      "status": "completed",
-      "result": "failure",
-      "failed_jobs": [
-        "static analysis",
-        "vehicle contracts (interfaces)",
-        "custom pytest (4)",
-        "vehicle contracts (safety-debug)",
-        "complete custom pytest catalog"
-      ],
-      "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51422871402"
-    },
-    "safety qualification": {
-      "status": "completed",
-      "result": "failure",
-      "failed_jobs": [
-        "coverage"
-      ],
-      "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51422875200"
-    }
-  }
+  ]
 }
