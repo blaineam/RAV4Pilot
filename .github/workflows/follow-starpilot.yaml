@@ -58,46 +58,11 @@ jobs:
         exit 1
 
   build:
-    name: rebuild comma binaries
     needs: merge
     if: needs.merge.outputs.result == 'merged'
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 120
-    steps:
-    - uses: actions/checkout@v7
-      with: {path: automation, sparse-checkout: tools/rav4pilot}
-    - uses: actions/checkout@v7
-      with: {path: car, ref: '${{ needs.merge.outputs.branch }}'}
-    - name: Restore the comma system libraries
-      uses: actions/cache@v4
-      with:
-        path: car/.comma_sysroot
-        key: comma-sysroot-${{ hashFiles('car/openpilot/system/hardware/tici/agnos.json') }}
-    - name: Build the firmware and settings library
-      working-directory: car
-      run: |
-        [ -d .comma_sysroot/usr/lib/aarch64-linux-gnu ] || scripts/laptop_device_build.sh setup-sysroot-agnos
-        scripts/laptop_device_build.sh scons --no-scrub openpilot/common/libparams_c.so
-        # One target at a time: SCons skips the firmware when it is asked for with the library.
-        git ls-files panda/board/obj | grep '\.bin\.signed$' | while read -r target; do
-          rm -f "$target"
-          scripts/laptop_device_build.sh scons --no-scrub "$target" < /dev/null
-        done
-        docker run --rm -v "$PWD:/work:ro" -w /work openpilot-local-arm64-builder:latest \
-          /usr/bin/python3 /work/tools/laptop_device_build/validate_params_registry.py /work
-    - name: Check, commit and push the binaries
-      working-directory: car
-      run: |
-        git config user.name 'RAV4Pilot updates'
-        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-        python3 "$TOOL" finish
-        git push origin "HEAD:refs/heads/${{ needs.merge.outputs.branch }}"
-    - name: Start StarPilot's own test and safety suites on the finished branch
-      env: {GH_TOKEN: '${{ github.token }}'}
-      run: |
-        for suite in tests.yaml safety.yaml; do
-          gh workflow run "$suite" -R "$GITHUB_REPOSITORY" --ref "${{ needs.merge.outputs.branch }}"
-        done
+    uses: ./.github/workflows/rav4pilot-build.yaml
+    with:
+      branch: ${{ needs.merge.outputs.branch }}
 
   toyota:
     needs: merge

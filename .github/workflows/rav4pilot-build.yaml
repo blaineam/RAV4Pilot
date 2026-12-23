@@ -1,0 +1,66 @@
+name: rebuild comma binaries
+
+# Rebuilds what contains RAV4Pilot's own source on an upstream-sync branch and pushes the result to that branch.
+on:
+  workflow_dispatch:
+    inputs:
+      branch: {description: An upstream-sync branch, required: true, type: string}
+  workflow_call:
+    inputs:
+      branch: {required: true, type: string}
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  TOOL: ${{ github.workspace }}/automation/tools/rav4pilot/follow_upstream.py
+
+jobs:
+  build:
+    if: startsWith(inputs.branch, 'upstream-sync/')
+    name: rebuild comma binaries
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+    - uses: actions/checkout@v7
+      with: {path: automation, sparse-checkout: tools/rav4pilot}
+    - uses: actions/checkout@v7
+      with: {path: car, ref: '${{ inputs.branch }}'}
+    - name: Restore the comma system libraries
+      uses: actions/cache@v4
+      with:
+        path: car/.comma_sysroot
+        key: comma-sysroot-${{ hashFiles('car/openpilot/system/hardware/tici/agnos.json') }}
+    - name: Build the firmware and settings library
+      working-directory: car
+      run: |
+        scripts/laptop_device_build.sh build-image
+        # The base image carries an older uv that can come first on PATH and can't read pyproject.toml.
+        docker build -t openpilot-local-arm64-builder:latest - <<'EOF'
+        FROM openpilot-local-arm64-builder:latest
+        SHELL ["/bin/bash", "-lc"]
+        RUN new=$(/usr/bin/python3 -c 'import uv; print(uv.find_uv_bin())'); type -aP uv; for old in $(type -aP uv); do [ "$old" -ef "$new" ] || cp -f "$new" "$old"; done; uv --version
+        EOF
+        [ -d .comma_sysroot/usr/lib/aarch64-linux-gnu ] || scripts/laptop_device_build.sh setup-sysroot-agnos
+        scripts/laptop_device_build.sh scons --no-scrub openpilot/common/libparams_c.so
+        # One target at a time: SCons skips the firmware when it is asked for with the library.
+        git ls-files panda/board/obj | grep '\.bin\.signed$' | while read -r target; do
+          rm -f "$target"
+          scripts/laptop_device_build.sh scons --no-scrub "$target" < /dev/null
+        done
+        docker run --rm -v "$PWD:/work:ro" -w /work openpilot-local-arm64-builder:latest \
+          /usr/bin/python3 /work/tools/laptop_device_build/validate_params_registry.py /work
+    - name: Check, commit and push the binaries
+      working-directory: car
+      run: |
+        git config user.name 'RAV4Pilot updates'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        python3 "$TOOL" finish
+        git push origin "HEAD:refs/heads/${{ inputs.branch }}"
+    - name: Start StarPilot's own test and safety suites on the finished branch
+      env: {GH_TOKEN: '${{ github.token }}'}
+      run: |
+        for suite in tests.yaml safety.yaml; do
+          gh workflow run "$suite" -R "$GITHUB_REPOSITORY" --ref "${{ inputs.branch }}"
+        done
