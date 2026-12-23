@@ -1,0 +1,39 @@
+name: record StarPilot suites
+
+# Adds the outcome of StarPilot's own suites on an upstream-sync branch to status.json on update-status.
+on:
+  workflow_run:
+    workflows: [tests, safety qualification]
+    types: [completed]
+
+concurrency:
+  group: update-status
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  record:
+    if: startsWith(github.event.workflow_run.head_branch, 'upstream-sync/')
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+      with: {ref: update-status}
+    - env:
+        GH_TOKEN: ${{ github.token }}
+        RUN: ${{ github.event.workflow_run.id }}
+        SUITE: ${{ github.event.workflow_run.name }}
+        BRANCH: ${{ github.event.workflow_run.head_branch }}
+        RESULT: ${{ github.event.workflow_run.conclusion }}
+        URL: ${{ github.event.workflow_run.html_url }}
+      run: |
+        failed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name' | jq -R . | jq -s .)
+        [ "$(jq -r .branch status.json)" = "$BRANCH" ] || { echo "status.json has moved on to another update"; exit 0; }
+        jq --arg suite "$SUITE" --arg result "$RESULT" --arg url "$URL" --argjson failed "$failed" \
+          '.suites[$suite] = {result: $result, failed_jobs: $failed, run: $url}' status.json > new.json
+        mv new.json status.json
+        git config user.name 'RAV4Pilot updates'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        git commit -q -am "Record $SUITE: $RESULT" && git push origin HEAD:update-status
