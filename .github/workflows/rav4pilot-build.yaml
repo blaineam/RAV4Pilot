@@ -36,11 +36,11 @@ jobs:
       working-directory: car
       run: |
         scripts/laptop_device_build.sh build-image
-        # The base image carries an older uv that can come first on PATH and can't read pyproject.toml.
+        # The base image has an older uv in its own user's home. Our user id matches that user's, so the old one
+        # comes first on PATH, and it can't read pyproject.toml.
         docker build -t openpilot-local-arm64-builder:latest - <<'EOF'
         FROM openpilot-local-arm64-builder:latest
-        SHELL ["/bin/bash", "-lc"]
-        RUN new=$(/usr/bin/python3 -c 'import uv; print(uv.find_uv_bin())'); type -aP uv; for old in $(type -aP uv); do [ "$old" -ef "$new" ] || cp -f "$new" "$old"; done; uv --version
+        RUN rm -f /home/batman/.local/bin/uv /home/batman/.local/bin/uvx
         EOF
         [ -d .comma_sysroot/usr/lib/aarch64-linux-gnu ] || scripts/laptop_device_build.sh setup-sysroot-agnos
         scripts/laptop_device_build.sh scons --no-scrub openpilot/common/libparams_c.so

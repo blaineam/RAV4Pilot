@@ -19,6 +19,8 @@ jobs:
     env:
       CI: 1
       PYTHONPATH: ${{ github.workspace }}
+      RAYLIB_BACKEND: headless
+      SCALE: '1'
     steps:
     - uses: actions/checkout@v7
       with: {ref: '${{ inputs.ref }}'}
@@ -32,8 +34,11 @@ jobs:
       run: |
         .venv/bin/python -m pytest -q opendbc_repo/opendbc/car/toyota/tests opendbc_repo/opendbc/car/tests/test_car_interfaces.py \
           opendbc_repo/opendbc/car/tests/test_lateral_limits.py opendbc_repo/opendbc/car/tests/test_vehicle_model.py
-    - name: Toyota features and the LKA Steering setting
+    - name: LKA Steering setting
+      if: ${{ !cancelled() }}
+      run: .venv/bin/python -m pytest -q openpilot/starpilot/ui/tests/test_toyota_lka_steering.py
+    - name: Toyota features and vehicle settings
       if: ${{ !cancelled() }}
       run: |
-        .venv/bin/python -m pytest -q openpilot/starpilot/car/toyota/tests openpilot/starpilot/ui/tests/test_toyota_lka_steering.py \
-          openpilot/starpilot/ui/tests/test_feature_settings_owner.py openpilot/starpilot/ui/tests/test_feature_settings_navigation.py
+        .venv/bin/python -m pytest -q openpilot/starpilot/car/toyota/tests openpilot/starpilot/ui/tests/test_feature_settings_owner.py \
+          openpilot/starpilot/ui/tests/test_feature_settings_navigation.py
