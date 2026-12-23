@@ -6,6 +6,7 @@ from opendbc.car.toyota import lka_steering
 from opendbc.car.toyota.tests.test_rav4_lka_eps import LKA_EPS, LTA_EPS, filter_fingerprint, params as car_params
 from opendbc.car.toyota.values import CAR
 from openpilot.common.params import Params
+from openpilot.starpilot.galaxy.settings import _qualified
 from openpilot.starpilot.ui.feature_settings_owner import FeatureSettingsOwner
 from openpilot.starpilot.ui.feature_settings_state import FeaturePage, row_change
 from openpilot.starpilot.ui.vehicle_bool import VEHICLE_BOOL_KEYS, confirmation_question
@@ -15,7 +16,10 @@ KEY = 'ToyotaLkaSteering'
 
 
 def owner_for(params, current):
-  return FeatureSettingsOwner(params, lambda group: current.parked and group in ('vehicle', 'parked_preferences'),
+  # the real authority: 'vehicle' means Automatic Brake Hold support, which no RAV4 2023-25 has (radar ACC), so LKA must not need it
+  def authority(group):
+    return _qualified(SimpleNamespace(cp=current.cp, parked=current.parked), group, params=params)
+  return FeatureSettingsOwner(params, authority,
                               vehicle_fingerprint=lambda: current.cp.carFingerprint, vehicle_params=lambda: current.cp)
 
 

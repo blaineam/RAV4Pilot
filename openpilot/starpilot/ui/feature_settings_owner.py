@@ -602,7 +602,7 @@ class FeatureSettingsOwner:
     def authorized() -> bool:
       return (bool(request.vehicle_fingerprint) and self.vehicle_fingerprint() == request.vehicle_fingerprint and
               request.capability is not None and request.capability == self._toyota_lka_capability() and
-              self.authority("vehicle") and self.authority("parked_preferences") and request.expected in (None, b"0", b"1"))
+              self.authority("parked_preferences") and request.expected in (None, b"0", b"1"))
 
     return commit_exact(self.params, key="ToyotaLkaSteering", max_bytes=8, raw=b"1" if request.value == "On" else b"0",
                         expected=request.expected, authorized=authorized, temp_prefix=".toyota-lka-").verified
