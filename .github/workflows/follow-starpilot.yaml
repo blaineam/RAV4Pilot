@@ -100,26 +100,11 @@ jobs:
         done
 
   toyota:
-    name: Toyota and RAV4 tests
     needs: merge
     if: needs.merge.outputs.result == 'merged'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    env:
-      CI: 1
-      PYTHONPATH: ${{ github.workspace }}
-    steps:
-    - uses: actions/checkout@v7
-      with: {ref: '${{ needs.merge.outputs.branch }}'}
-    - run: ./tools/op.sh setup
-    - name: Build for this machine
-      run: scons -j4
-    - name: Safety limits, car code and the LKA Steering setting
-      run: |
-        .venv/bin/python -m pytest -q opendbc_repo/opendbc/safety/tests/test_toyota*.py
-        .venv/bin/python -m pytest -q opendbc_repo/opendbc/car/toyota/tests opendbc_repo/opendbc/car/tests/test_car_interfaces.py \
-          opendbc_repo/opendbc/car/tests/test_lateral_limits.py opendbc_repo/opendbc/car/tests/test_vehicle_model.py
-        .venv/bin/python -m pytest -q openpilot/starpilot/car/toyota/tests openpilot/starpilot/ui/tests/test_toyota_lka_steering.py
+    uses: ./.github/workflows/rav4pilot-tests.yaml
+    with:
+      ref: ${{ needs.merge.outputs.branch }}
 
   status:
     needs: [merge, build, toyota]

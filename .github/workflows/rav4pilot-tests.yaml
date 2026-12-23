@@ -1,0 +1,39 @@
+name: Toyota and RAV4 tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref: {description: Branch or commit to test, required: true, type: string}
+  workflow_call:
+    inputs:
+      ref: {required: true, type: string}
+
+permissions:
+  contents: read
+
+jobs:
+  toyota:
+    name: Toyota and RAV4 tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CI: 1
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+    - uses: actions/checkout@v7
+      with: {ref: '${{ inputs.ref }}'}
+    - run: ./tools/op.sh setup
+    - name: Build for this machine
+      run: scons -j4
+    - name: Safety limits
+      run: .venv/bin/python -m pytest -q opendbc_repo/opendbc/safety/tests/test_toyota*.py
+    - name: Car code
+      if: ${{ !cancelled() }}
+      run: |
+        .venv/bin/python -m pytest -q opendbc_repo/opendbc/car/toyota/tests opendbc_repo/opendbc/car/tests/test_car_interfaces.py \
+          opendbc_repo/opendbc/car/tests/test_lateral_limits.py opendbc_repo/opendbc/car/tests/test_vehicle_model.py
+    - name: Toyota features and the LKA Steering setting
+      if: ${{ !cancelled() }}
+      run: |
+        .venv/bin/python -m pytest -q openpilot/starpilot/car/toyota/tests openpilot/starpilot/ui/tests/test_toyota_lka_steering.py \
+          openpilot/starpilot/ui/tests/test_feature_settings_owner.py openpilot/starpilot/ui/tests/test_feature_settings_navigation.py

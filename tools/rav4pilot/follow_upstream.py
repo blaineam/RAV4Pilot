@@ -156,8 +156,8 @@ def report(_):
 def publish(args):
   fetch()
   approved = git('rev-parse', args.approved + '^{commit}')
-  if approved not in lines('for-each-ref', '--format=%(objectname)', 'refs/remotes/origin/upstream-sync/'):
-    sys.exit('That commit is not the tip of a pushed upstream-sync branch')
+  if approved not in lines('for-each-ref', '--format=%(objectname)', 'refs/remotes/origin/upstream-sync/', SOURCE):
+    sys.exit('That commit is not the tip of rav4pilot or of a pushed upstream-sync branch')
   if git('merge-base', '--is-ancestor', SOURCE, approved, check=False).returncode:
     sys.exit('rav4pilot has moved since this update was prepared; let the next check prepare it again')
   git('fetch', '--no-tags', '--depth=1', '--filter=blob:none', INSTALL_URL, INSTALL_BRANCH)
