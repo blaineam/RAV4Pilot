@@ -1,17 +1,17 @@
 {
   "state": "ready",
   "version": "7.1.4",
-  "branch": "upstream-sync/b30674c9d-e14c25551",
+  "branch": "upstream-sync/b30674c9d-660dbde29",
   "merge": "merged",
   "build": "success",
   "toyota_tests": "success",
   "own_changes_intact": "true",
   "conflicts": [],
-  "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51433327336",
-  "checked": "2026-12-23T20:53:56+00:00",
+  "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51436042463",
+  "checked": "2026-12-23T21:09:25+00:00",
   "upstream": "b30674c9d9f14757ab8899d3749056b8e16559b5",
-  "rav4pilot": "e14c255515bd7bf468e0d4066fa9e1508b35a305",
-  "commit": "b556689da5b9449870e60436a24329dced936019",
+  "rav4pilot": "660dbde29fe6e3c557078c931517673d04aac7d9",
+  "commit": "74ff16385b76c2c03e1de5b297f4f965c5b9285c",
   "files_changed": 878,
   "needs_look": {
     "Toyota code": [
