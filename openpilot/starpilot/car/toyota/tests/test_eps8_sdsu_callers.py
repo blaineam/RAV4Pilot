@@ -32,7 +32,7 @@ def run(candidate, stock, bridge, scenario='nominal', aol=True, alpha=True, disa
     bridge=bridge,
     input_clock=True,
     aol=aol,
-    sdsu_words=eps8_sdsu.words(candidate),
+    sdsu_words=eps8_sdsu.words(candidate.config),
     alpha_long=alpha,
     disable_setting=disable_setting,
     physical_frames=physical,

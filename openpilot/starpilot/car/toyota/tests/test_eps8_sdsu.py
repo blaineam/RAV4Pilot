@@ -21,7 +21,7 @@ def test_eps8_sdsu_factory_and_saved_off(candidate, alpha):
   )
   assert cp.openpilotLongitudinalControl == long
   assert not cp.flags & ToyotaFlags.DISABLE_RADAR
-  assert cp.safetyConfigs[0].safetyParam == eps8_sdsu.words(candidate)[not long]
+  assert cp.safetyConfigs[0].safetyParam == eps8_sdsu.words(cp)[not long]
   assert eps8_sdsu.prepare_stock(cp)
   assert eps8_sdsu.configured(cp) and qualified(cp) and not cp.openpilotLongitudinalControl
 

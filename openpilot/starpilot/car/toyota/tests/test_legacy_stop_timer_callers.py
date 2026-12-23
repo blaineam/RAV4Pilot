@@ -80,7 +80,7 @@ def run(candidate, stock, bridge, *, advert=False, hybrid=False, scenario='hybri
       fwVersion=b'synthetic hybrid ECU response', brand='toyota', bus=0, logging=True))
   words = ((advert_filter.LONG_WORD, advert_filter.STOCK_WORD) if advert else
            legacy_sdsu.PROFILES[candidate] if candidate in legacy_sdsu.PROFILES else
-           eps8_sdsu.words(candidate) if candidate in eps8_sdsu.CARS else (0x9049, 0x9249))
+           eps8_sdsu.words(candidate.config) if candidate in eps8_sdsu.CARS else (0x9049, 0x9249))
   with ExitStack() as stack:
     stack.enter_context(patch.object(helpers, 'selfdrive_inputs', plan_inputs(helpers.selfdrive_inputs)))
     stack.enter_context(patch.object(helpers, 'control_inputs', plan_inputs(helpers.control_inputs)))
