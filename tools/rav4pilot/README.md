@@ -8,8 +8,10 @@
 3. It runs the Toyota safety, car and setting tests, then starts StarPilot's full `tests` and `safety qualification` workflows on that branch.
 4. It writes the outcome to `status.json` on the `update-status` branch. `needs_look` lists changed steering, braking, panda and Toyota files,
    and `suites` gets the outcome of StarPilot's own workflows when they finish.
-   Known failure: the safety `coverage` gate fails on one Honda Accord test (`test_carcontroller_output_is_never_blocked`), because RAV4Pilot's
-   steering limits change the shared `opendbc/car/lateral.py`. It fails without the merge too and doesn't concern the RAV4, whose controller has its own guard.
+   Known failures: three tests for other cars, because RAV4Pilot's steering limits change the shared `opendbc/car/lateral.py`. They fail without
+   the merge too, and don't concern the RAV4, whose controller has its own guard: Honda Accord `test_carcontroller_output_is_never_blocked` (fails the
+   safety `coverage` gate and `safety-debug`) and `test_request_waits_at_the_wheel_while_the_wheel_is_past_the_accel_limit`, and Tesla pre-AP
+   `test_engaging_outside_the_envelope_returns_at_the_table_rate`.
 
 If StarPilot changed the same lines as RAV4Pilot, the run fails, names the files and changes nothing.
 The workflow never writes to `rav4pilot` or to `blaineam/openpilot`, which is what a comma installs.
