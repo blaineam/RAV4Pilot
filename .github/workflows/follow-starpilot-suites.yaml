@@ -1,10 +1,11 @@
 name: record StarPilot suites
 
-# Adds the outcome of StarPilot's own suites on an upstream-sync branch to status.json on update-status.
+# StarPilot's own suites run for about an hour after follow-starpilot. This adds their outcome to status.json on
+# update-status. It is on a clock because GitHub sends no workflow_run event for runs that a workflow started.
 on:
-  workflow_run:
-    workflows: [tests, safety qualification]
-    types: [completed]
+  schedule:
+    - cron: '20 13 * * *'  # daily, three hours after follow-starpilot
+  workflow_dispatch:
 
 concurrency:
   group: update-status
@@ -16,24 +17,27 @@ permissions:
 
 jobs:
   record:
-    if: startsWith(github.event.workflow_run.head_branch, 'upstream-sync/')
+    if: github.repository == 'blaineam/RAV4Pilot'
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v7
       with: {ref: update-status}
-    - env:
-        GH_TOKEN: ${{ github.token }}
-        RUN: ${{ github.event.workflow_run.id }}
-        SUITE: ${{ github.event.workflow_run.name }}
-        BRANCH: ${{ github.event.workflow_run.head_branch }}
-        RESULT: ${{ github.event.workflow_run.conclusion }}
-        URL: ${{ github.event.workflow_run.html_url }}
+    - env: {GH_TOKEN: '${{ github.token }}'}
       run: |
-        failed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name' | jq -R . | jq -s .)
-        [ "$(jq -r .branch status.json)" = "$BRANCH" ] || { echo "status.json has moved on to another update"; exit 0; }
-        jq --arg suite "$SUITE" --arg result "$RESULT" --arg url "$URL" --argjson failed "$failed" \
-          '.suites[$suite] = {result: $result, failed_jobs: $failed, run: $url}' status.json > new.json
-        mv new.json status.json
+        api="repos/$GITHUB_REPOSITORY/actions"
+        branch=$(jq -r .branch status.json)
+        [ -n "$branch" ] && [ "$(jq -r .merge status.json)" = merged ] || exit 0
+        for file in tests.yaml safety.yaml; do
+          run=$(gh api "$api/workflows/$file/runs?branch=$branch&per_page=1" --jq '.workflow_runs[0] // empty')
+          [ -n "$run" ] || continue
+          id=$(jq -r .id <<< "$run")
+          failed=$(gh api --paginate "$api/runs/$id/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name' | jq -R . | jq -s .)
+          jq --argjson run "$run" --argjson failed "$failed" \
+            '.suites[$run.name] = {status: $run.status, result: $run.conclusion, failed_jobs: $failed, run: $run.html_url}' status.json > new.json
+          mv new.json status.json
+        done
+        cat status.json | jq .suites
+        git diff --quiet && exit 0
         git config user.name 'RAV4Pilot updates'
         git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-        git commit -q -am "Record $SUITE: $RESULT" && git push origin HEAD:update-status
+        git commit -q -am "Record StarPilot suites for $branch" && git push origin HEAD:update-status
