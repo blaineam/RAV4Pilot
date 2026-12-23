@@ -1,0 +1,165 @@
+name: follow StarPilot
+
+# Merges StarPilot stable into a branch of its own, rebuilds the comma binaries and tests the result.
+# It never writes to rav4pilot or to the branch a car installs; see tools/rav4pilot/README.md.
+on:
+  schedule:
+    - cron: '20 10 * * *'  # daily, 2:20 AM Pacific (3:20 AM in summer)
+  workflow_dispatch:
+
+concurrency:
+  group: follow-starpilot
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  TOOL: ${{ github.workspace }}/automation/tools/rav4pilot/follow_upstream.py
+
+jobs:
+  merge:
+    if: github.repository == 'blaineam/RAV4Pilot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      new: ${{ steps.check.outputs.new }}
+      result: ${{ steps.merge.outputs.result }}
+      branch: ${{ steps.check.outputs.branch }}
+      conflicts: ${{ steps.merge.outputs.conflicts }}
+      version: ${{ steps.merge.outputs.version }}
+      own_changes_intact: ${{ steps.merge.outputs.own_changes_intact }}
+    steps:
+    - uses: actions/checkout@v7
+      with: {path: automation, sparse-checkout: tools/rav4pilot}
+    - uses: actions/checkout@v7
+      with: {path: car, ref: rav4pilot, fetch-depth: 0, filter: 'blob:none'}
+    - name: Look for new StarPilot commits
+      id: check
+      working-directory: car
+      run: |
+        git config --global user.name 'RAV4Pilot updates'
+        git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        python3 "$TOOL" check
+    - name: Merge them on a separate branch
+      id: merge
+      if: steps.check.outputs.new == 'true'
+      working-directory: car
+      run: python3 "$TOOL" merge
+    - name: Push the merged branch
+      if: steps.merge.outputs.result == 'merged'
+      working-directory: car
+      run: git push origin "HEAD:refs/heads/${{ steps.check.outputs.branch }}"
+    - name: Say what conflicted
+      if: steps.merge.outputs.result == 'conflict'
+      run: |
+        echo "::error::StarPilot changed the same lines as RAV4Pilot in: ${{ steps.merge.outputs.conflicts }}. Nothing was changed."
+        exit 1
+
+  build:
+    name: rebuild comma binaries
+    needs: merge
+    if: needs.merge.outputs.result == 'merged'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+    - uses: actions/checkout@v7
+      with: {path: automation, sparse-checkout: tools/rav4pilot}
+    - uses: actions/checkout@v7
+      with: {path: car, ref: '${{ needs.merge.outputs.branch }}'}
+    - name: Restore the comma system libraries
+      uses: actions/cache@v4
+      with:
+        path: car/.comma_sysroot
+        key: comma-sysroot-${{ hashFiles('car/openpilot/system/hardware/tici/agnos.json') }}
+    - name: Build the firmware and settings library
+      working-directory: car
+      run: |
+        [ -d .comma_sysroot/usr/lib/aarch64-linux-gnu ] || scripts/laptop_device_build.sh setup-sysroot-agnos
+        scripts/laptop_device_build.sh scons --no-scrub openpilot/common/libparams_c.so
+        # One target at a time: SCons skips the firmware when it is asked for with the library.
+        git ls-files panda/board/obj | grep '\.bin\.signed$' | while read -r target; do
+          rm -f "$target"
+          scripts/laptop_device_build.sh scons --no-scrub "$target" < /dev/null
+        done
+        docker run --rm -v "$PWD:/work:ro" -w /work openpilot-local-arm64-builder:latest \
+          /usr/bin/python3 /work/tools/laptop_device_build/validate_params_registry.py /work
+    - name: Check, commit and push the binaries
+      working-directory: car
+      run: |
+        git config user.name 'RAV4Pilot updates'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        python3 "$TOOL" finish
+        git push origin "HEAD:refs/heads/${{ needs.merge.outputs.branch }}"
+    - name: Start StarPilot's own test and safety suites on the finished branch
+      env: {GH_TOKEN: '${{ github.token }}'}
+      run: |
+        for suite in tests.yaml safety.yaml; do
+          gh workflow run "$suite" -R "$GITHUB_REPOSITORY" --ref "${{ needs.merge.outputs.branch }}"
+        done
+
+  toyota:
+    name: Toyota and RAV4 tests
+    needs: merge
+    if: needs.merge.outputs.result == 'merged'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CI: 1
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+    - uses: actions/checkout@v7
+      with: {ref: '${{ needs.merge.outputs.branch }}'}
+    - run: ./tools/op.sh setup
+    - name: Build for this machine
+      run: scons -j4
+    - name: Safety limits, car code and the LKA Steering setting
+      run: |
+        .venv/bin/python -m pytest -q opendbc_repo/opendbc/safety/tests/test_toyota*.py
+        .venv/bin/python -m pytest -q opendbc_repo/opendbc/car/toyota/tests opendbc_repo/opendbc/car/tests/test_car_interfaces.py \
+          opendbc_repo/opendbc/car/tests/test_lateral_limits.py opendbc_repo/opendbc/car/tests/test_vehicle_model.py
+        .venv/bin/python -m pytest -q openpilot/starpilot/car/toyota/tests openpilot/starpilot/ui/tests/test_toyota_lka_steering.py
+
+  status:
+    needs: [merge, build, toyota]
+    if: always() && needs.merge.outputs.new == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+      with: {path: automation, sparse-checkout: tools/rav4pilot}
+    - uses: actions/checkout@v7
+      with: {path: car, ref: "${{ needs.merge.outputs.result == 'merged' && needs.merge.outputs.branch || 'rav4pilot' }}", fetch-depth: 0, filter: 'blob:none'}
+    - name: Publish the result on the update-status branch
+      working-directory: car
+      env:
+        MERGE: ${{ needs.merge.outputs.result }}
+        BUILD: ${{ needs.build.result }}
+        TOYOTA: ${{ needs.toyota.result }}
+        BRANCH: ${{ needs.merge.outputs.branch }}
+        VERSION: ${{ needs.merge.outputs.version }}
+        CONFLICTS: ${{ needs.merge.outputs.conflicts }}
+        INTACT: ${{ needs.merge.outputs.own_changes_intact }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        git config user.name 'RAV4Pilot updates'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        python3 "$TOOL" check > /dev/null
+        python3 "$TOOL" report > /tmp/report.json
+        python3 - <<'PY' > /tmp/status.json
+        import datetime, json, os
+        e = os.environ
+        ok = e['MERGE'] == 'merged' and e['BUILD'] == e['TOYOTA'] == 'success' and e['INTACT'] == 'true'
+        state = 'conflict' if e['MERGE'] == 'conflict' else 'ready' if ok else 'failed'
+        print(json.dumps({'state': state, 'version': e['VERSION'], 'branch': e['BRANCH'], 'merge': e['MERGE'], 'build': e['BUILD'],
+                          'toyota_tests': e['TOYOTA'], 'own_changes_intact': e['INTACT'], 'conflicts': e['CONFLICTS'].split(),
+                          'run': e['RUN_URL'], 'checked': datetime.datetime.now(datetime.UTC).isoformat(timespec='seconds'),
+                          **json.load(open('/tmp/report.json'))}, indent=2))
+        PY
+        cat /tmp/status.json >> "$GITHUB_STEP_SUMMARY"
+        blob=$(git hash-object -w /tmp/status.json)
+        tree=$(printf '100644 blob %s\tstatus.json\n' "$blob" | git mktree)
+        parent=$(git ls-remote origin refs/heads/update-status | cut -f1)
+        [ -z "$parent" ] || git fetch -q origin "$parent"
+        commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "StarPilot update status")
+        git push origin "$commit:refs/heads/update-status"
