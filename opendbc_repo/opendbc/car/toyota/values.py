@@ -667,10 +667,10 @@ ARS510_RADAR_CAR = {car for car in CAR if car.config.flags & ToyotaFlags.RADAR_A
 # lean on the wheel without LTA's cut-off at MAX_LTA_DRIVER_TORQUE_ALLOWANCE. Add a firmware only after a drive confirms
 # the EPS reports LKA_STATE active (5) under openpilot torque without faults.
 #  - 8965B42371: hours of LKA driving without EPS faults (ds-sebastian's Toyota research)
+# Known not to follow LKA, keep these on LTA:
+#  - 8965B0R11000/8965B0R12000: LKA_STATE stayed in standby (1) through 12 s of torque requests (2025 RAV4 XLE Premium, gas)
 RAV4_LKA_EPS_FW = frozenset({
   b'8965B42371\x00\x00\x00\x00\x00\x00',
-  # RAV4Pilot: owner testing on a 2025 RAV4 XLE Premium (gas); not yet confirmed by a drive
-  b'\x028965B0R11000\x00\x00\x00\x008965B0R12000\x00\x00\x00\x00',
 })
 
 

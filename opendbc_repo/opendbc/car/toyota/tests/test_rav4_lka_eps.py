@@ -45,6 +45,15 @@ def test_allowlist_is_known_rav4_2023_firmware():
   assert RAV4_LKA_EPS_FW <= set(RAV4_2023_EPS)
 
 
+def test_eps_that_ignored_lka_stays_on_lta():
+  # stayed in LKA standby through a drive's torque requests: a saved LKA choice must leave it on LTA
+  cp = params([b'\x028965B0R11000\x00\x00\x00\x008965B0R12000\x00\x00\x00\x00'])
+  before = cp.to_dict()
+  assert not lka_steering.supported(cp) and not lka_steering.prepare(cp, True)
+  assert cp.to_dict() == before and cp.steerControlType == SteerControlType.angle
+  assert cp.safetyConfigs[0].safetyParam & ToyotaSafetyFlags.LTA
+
+
 @pytest.mark.parametrize('eps', [[LKA_EPS], [LTA_EPS]], ids=['listed', 'unlisted'])
 def test_detection_keeps_lta(eps):
   cp = params(eps)
