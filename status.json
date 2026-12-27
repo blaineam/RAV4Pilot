@@ -1,17 +1,17 @@
 {
   "state": "ready",
   "version": "7.1.4",
-  "branch": "upstream-sync/b30674c9d-660dbde29",
+  "branch": "upstream-sync/60106ec62-660dbde29",
   "merge": "merged",
   "build": "success",
   "toyota_tests": "success",
   "own_changes_intact": "true",
   "conflicts": [],
-  "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51436042463",
-  "checked": "2026-12-23T21:09:25+00:00",
-  "upstream": "b30674c9d9f14757ab8899d3749056b8e16559b5",
+  "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/52094617018",
+  "checked": "2026-12-27T10:34:59+00:00",
+  "upstream": "60106ec62d70850bef2acac53588ffab6e0a9cb0",
   "rav4pilot": "660dbde29fe6e3c557078c931517673d04aac7d9",
-  "commit": "74ff16385b76c2c03e1de5b297f4f965c5b9285c",
+  "commit": "9ae19173b195a2761a172ec71178238c634f2082",
   "files_changed": 878,
   "needs_look": {
     "Toyota code": [
@@ -185,6 +185,10 @@
     ]
   },
   "commits": [
+    "3365c92e4 Revert \"Jetlink: refresh model index when refreshing StarPilot catalog\"",
+    "bd432dc0b Jetlink: add regresson test for first-refresh init",
+    "a08a00305 Jetlink: initialize before refreshing model index",
+    "01aa2593d Jetlink: refresh model index when refreshing StarPilot catalog",
     "b30674c9d Describe both border animation settings in Galaxy",
     "86210a4a5 Add reduced and static border options to Visuals",
     "399d2075e Qualify Horizon rendering and FLM fixtures within the existing CI limits",
@@ -545,24 +549,5 @@
     "04fef236c Fix Tesla control recovery, stale tap edits and settings guidance",
     "912a1dd84 Tests: Tesla Wheel Controls and Vehicle pages",
     "50693efe9 Tesla: clearer Wheel Controls and Vehicle pages"
-  ],
-  "suites": {
-    "tests": {
-      "status": "completed",
-      "result": "failure",
-      "failed_jobs": [
-        "vehicle contracts (interfaces)",
-        "vehicle contracts (safety-debug)"
-      ],
-      "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51437604916"
-    },
-    "safety qualification": {
-      "status": "completed",
-      "result": "failure",
-      "failed_jobs": [
-        "coverage"
-      ],
-      "run": "https://github.com/blaineam/RAV4Pilot/actions/runs/51437609957"
-    }
-  }
+  ]
 }
