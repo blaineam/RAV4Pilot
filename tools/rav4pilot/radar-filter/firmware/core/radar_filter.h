@@ -1,5 +1,5 @@
 // Radar CAN filter core for Toyotas whose front radar sends the cruise command (0x343).
-// Tried on one car only: a 2025 gasoline RAV4, parked.
+// Tried on one car only: a 2025 gasoline RAV4, parked and in two short drives.
 //
 // The board sits between the front radar and the car. It forwards every frame
 // in both directions unchanged, with one exception: while openpilot sends its

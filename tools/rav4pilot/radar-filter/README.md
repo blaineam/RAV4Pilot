@@ -3,7 +3,7 @@
 A small board that goes in the cable between a Toyota's front radar and the car. It lets openpilot-based software control speed while the radar stays connected. This folder has the build guide, the wiring and the firmware.
 
 > [!CAUTION]
-> **This changes the wiring of a safety system, and it is not proven.** The front radar feeds adaptive cruise and pre-collision braking. This adapter has worked in **one** car, a 2025 gasoline RAV4, **parked**, for a little over two minutes of recorded data. It has not been driven. Nobody has tested openpilot controlling speed through it, or automatic emergency braking with it installed.
+> **This changes the wiring of a safety system, and it has only had short tests.** The front radar feeds adaptive cruise and pre-collision braking. This adapter works in **one** car, a 2025 gasoline RAV4. We have driven it twice, about 1.2 miles in all, and openpilot controlled the car's speed through it for about 7.5 seconds. Braking for a car ahead, stopping, Toyota's own cruise and automatic emergency braking have **not** been tested with it installed.
 >
 > A wrong wire can destroy the radar. A failed board switches off cruise and pre-collision braking. While it is installed, drive as if the car has no automatic emergency braking. You build and use this at your own risk, with no warranty of any kind.
 
@@ -13,15 +13,19 @@ A printable copy is in [RAV4-Radar-Filter-Guide.pdf](RAV4-Radar-Filter-Guide.pdf
 
 ### What has and hasn't been tested
 
-| Part | State on December 29, 2026 |
+| Part | State on December 30, 2026 |
 |---|---|
 | Board hardware | Bench test passed on one board |
 | Wiring in this guide | Works in one 2025 gasoline RAV4 (front radar firmware `8821F0R03100`) |
 | Parked, ignition on | One clean start of 129 seconds: every radar message we looked for reached the car, no new bus errors, no dash warning |
+| Parked, with openpilot's speed control switched on | One start of 173 seconds: openpilot's `0x343` took over from the radar's without a gap, and the board held the radar's copy back |
 | Radar plug pinout | Pins 1, 2, 3, 5, 6 and 8 come from Toyota's manual for the 2021 to 2025 gasoline RAV4. Pins 4 and 7 are unconfirmed |
 | Voltages in steps 2 and 10 | Expected values. We have no recorded readings from our car |
-| Driving with it, on Toyota's own cruise | **Not tested** |
-| openpilot controlling speed through it | **Not tested.** The board has never had to hold back the radar's message in a car, only in simulations |
+| Driving | Two drives on December 29, 2026, about 1.2 miles in all, top speeds 41 and 48 mph: no dropouts after start-up and no new CAN errors |
+| openpilot controlling speed through it | **Worked, but only briefly:** about 7.5 seconds at 38 to 40 mph, with very gentle speed changes. See [Driving](#driving-what-we-have-and-havent-tested) |
+| Switching cruise on | The one time we did it, the car reported a **temporary cruise fault for 5 seconds**. It cleared by itself. We don't know the cause |
+| Braking for a car ahead, stopping, Experimental Mode's slowing | **Not tested** |
+| Driving with it on Toyota's own cruise | **Not tested** |
 | Automatic emergency braking with it installed | **Not tested** |
 | Long-term use: heat, cold, water, vibration | **Not tested** |
 | Any other car, year, trim or hybrid | **Not tested** |
@@ -62,19 +66,21 @@ No factory wire is cut. Unplug the adapter, put the original plug back, and the 
 
 ## Parts and tools
 
+The links go to the products used in this build.
+
 | Part | Qty | Notes |
 |---|---|---|
 | [Autosport Labs ESP32-CAN-X2](https://www.autosportlabs.com/product/esp32-can-x2-dual-can-bus-automotive-grade-development-board/), **Rev D** | 1 | With its two 4-pin pigtails, for X1 and X2. The firmware only fits this board |
-| Pigtail with Toyota housing **90980-12519** | 1 | Car side: it takes the car's plug |
-| Pigtail with Toyota housing **90980-12520** | 1 | Radar side: it plugs into the radar |
+| [Ballenger Motorsports 8-way receptacle pigtail](https://www.amazon.com/Ballenger-Motorsports-Receptacle-Compatible-90980-12519/dp/B09G3BSCS9), Toyota housing **90980-12519** | 1 | Car side: it takes the car's plug |
+| [Ballenger Motorsports 8-way plug pigtail](https://www.amazon.com/Ballenger-Motorsports-Connector-Compatible-90980-12520/dp/B09G3BYX2C), Toyota housing **90980-12520** | 1 | Radar side: it plugs into the radar |
 | Inline blade-fuse holder and a **2 A** fuse | 1 | Protects the wire that feeds the board |
-| Joints for 7 two-wire and 2 three-wire connections | 9 | See the warning below |
-| Sealed box with two cable glands, 100 × 68 × 50 mm or larger | 1 | The board is 42 × 72 mm |
+| Joints for 7 two-wire and 2 three-wire connections | 9 | Ours are soldered. See the warning below |
+| [Otdorpatio sealed box, 100 × 68 × 50 mm](https://www.amazon.com/Otdorpatio-Electrical-Waterproof-Electronic-100x68x50mm/dp/B0DX75SV6S), with cable glands | 1 | The board is 42 × 72 mm. Any sealed box this size or larger with two glands will do |
 
 Tools: a multimeter, a USB-C **data** cable, wire strippers, a sharp hobby knife, tape and a pen for labels, cable ties, and a soldering iron in case you cut the wrong resistor.
 
 > [!WARNING]
-> **The wires on the board's own pigtails are thin.** Lever connectors (Wago 221) didn't grip ours on the bench, and in the car the red X1 wire came loose. Check that your wire is inside the size range printed on the connector and strip it to the length marked there. Solder joints or solder-seal sleeves hold thin wire better. Whatever you use, tug every single wire.
+> **The wires on the board's own pigtails are thin.** Lever connectors (Wago 221) didn't grip ours on the bench, and in the car the red X1 wire came loose. We soldered the joints after that, before the two drives. If you use connectors, check that your wire is inside the size range printed on the connector and strip it to the length marked there. Solder joints or solder-seal sleeves hold thin wire better. Whatever you use, tug every single wire.
 
 ### The wire colors are not what you expect
 
@@ -325,15 +331,34 @@ PYTHONPATH=. python3 tools/rav4pilot/radar-filter/firmware/tools/decode_diag.py 
 
 - **Good:** `radar_side_up` true, `state` "no fault" from about 1.5 seconds on, reset reason "power on", `lost_to_car` 0.
 - **Normal:** `lost_to_radar` counts up during the first moments. Ours lost 217 frames before the radar side joined. The counter stops at 255, so judge by `state`, not by this number.
+- **Also normal:** `state` reads "no radar 0x343 passed on" while openpilot's speed control is switched on. The board is holding back the radar's copy, as it should.
 - **Bad:** `state` stays on "a frame was lost", the uptime jumps back to 0, or the reset reason is "brownout" or a watchdog.
 
 No comma log means no way to see any of this. Treat the install as unchecked.
 
-## Driving: this is where our testing ends
+## Driving: what we have and haven't tested
 
-**We haven't done anything below this line.** It isn't a recommendation.
+We drove it twice on December 29, 2026, in one 2025 gasoline RAV4 running RAV4Pilot with alpha longitudinal on. This is what the comma's logs show. It isn't a recommendation.
 
-- **Toyota's own cruise first.** Leave openpilot's speed control off. If you decide to drive, choose a quiet road in daylight, and pull over and go back to stock at the first warning. Check the log again afterwards, because a parked test says nothing about vibration.
+| | First drive | Second drive |
+|---|---|---|
+| Length | About 2.5 minutes, 0.6 miles | About 2.5 minutes, 0.6 miles |
+| Top speed | 41 mph | 48 mph |
+| openpilot controlling speed | About 7.5 seconds, at 38 to 40 mph | Never: cruise wasn't switched on |
+| Lane centering | On for about the last 70 seconds | Off |
+| Radar's `0x343` held back by the board | Yes | Yes |
+| Dropouts after start-up, or new CAN errors | None | None |
+| Collision warning or automatic braking | None in the log | None in the log |
+
+- **Speed control:** openpilot asked for very gentle changes, and the car followed them closely. It ended when the driver pressed the brake.
+- **A cruise fault we can't explain:** in the first drive, the car reported a temporary cruise fault (`TEMP_ACC_FAULTED`) for 5 seconds just as cruise was switched on. It cleared by itself, and cruise engaged a few seconds later. If yours doesn't clear, treat it as a warning and go back to stock.
+- **Pre-collision messages:** the radar's `0x411` had the same values as in a drive before the board went in. That isn't a test of emergency braking.
+
+**Not tested:** braking for a car ahead, stopping, Experimental Mode's slowing for lights and turns, Toyota's own cruise through the board, and automatic emergency braking.
+
+If you decide to drive with it:
+
+- **Start with openpilot's speed control off.** Choose a quiet road in daylight, and pull over and go back to stock at the first warning. Check the log again afterwards, because a parked test says nothing about vibration.
 - **openpilot's speed control** needs software that recognizes the board by its `0x2FF` message. RAV4Pilot and StarPilot have code for this. In them it stays off until you turn on **alpha longitudinal**, whose own warning says it may disable automatic emergency braking.
 - **Other software can do the opposite.** If it doesn't recognize the board, turning on alpha longitudinal may tell the radar to stop sending, which takes emergency braking away. Check what your software does before you touch that setting.
 - **Never test emergency braking** by driving at anything.
