@@ -52,7 +52,10 @@ The comma runs on the car's battery meanwhile, so do it after a drive, not after
    "Radar filter heard: False" means openpilot didn't hear the filter at start. The car then keeps Toyota's own cruise; turn it off and on once.
    "Radar silenced: True" must never happen with this version. Go back if it does.
 
-## Way back, one command
+## Way back
+
+First copy the newest script to the comma, as in step 1. A comma switched on January 1, 2027 still has the first version, which doesn't stop openpilot
+before it puts the settings back, so the gas and brakes setting can get lost. Then one command:
 
     ssh comma@COMMA bash /data/switch.sh back
 
@@ -75,12 +78,13 @@ Without SSH: Settings, Software, uninstall, then type `pilot.wemiller.com/rav4pi
 The owner drives, quiet road, daylight. First without engaging: the comma calibrates itself again, which takes a few minutes of driving, and the car ahead shows. Then steering only. Then cruise with a long gap.
 Treat the car as having no automatic emergency braking while the filter is in.
 
-## Install address (only after the comma reads back right on this version)
+## Install address
 
-In blaineam/RAV4Pilot-install: set `INSTALL_BRANCH = "rav4pilot-sunnypilot"` in `wrangler.toml`, commit, `npx wrangler deploy`, then check:
+`pilot.wemiller.com` installs this version since January 1, 2027, and `pilot.wemiller.com/rav4pilot` the StarPilot version. To change which one it is, set
+`INSTALL_BRANCH` in `wrangler.toml` of blaineam/RAV4Pilot-install, commit, `npx wrangler deploy`, then check:
 
-    curl -sI https://pilot.wemiller.com | grep -i location     # .../blaineam/rav4pilot-sunnypilot
-    curl -sI https://pilot.wemiller.com/rav4pilot | grep -i location   # the StarPilot version, still there
+    curl -sI https://pilot.wemiller.com | grep -i location             # .../blaineam/rav4pilot-sunnypilot
+    curl -sI https://pilot.wemiller.com/rav4pilot | grep -i location   # .../blaineam/rav4pilot
 
 ## The app
 
@@ -94,7 +98,8 @@ Pairing is on the comma under Settings, sunnylink, and needs the owner's consent
 - On public recordings of other 2023-25 RAV4s: the front radar reader followed the car ahead on 9 of 12 drives, from 3 to 75 m.
 - `switch.sh` on a made-up comma, there and back. The first version also installed this on a real comma on January 1, 2027, and left six files in StarPilot's
   format in place: pandad and the screen kept crashing until they were moved to `/data/rav4pilot-switch/starpilot-format/`. This version moves them itself.
+  After that and a start in park, every check in steps 4 to 8 passed on that comma: car known, front radar read, filter heard, openpilot on gas and brakes.
   `back` hasn't run on a real comma. On the made-up one it restores those six from the saved settings, also after that first install.
-- Not tested: anything in the car itself, automatic emergency braking, and braking for a car ahead through this version.
+- Not tested: automatic emergency braking, and braking for a car ahead through this version.
 - A difference from StarPilot: if openpilot goes silent for more than 150 ms while the car is on, sunnypilot's panda blocks openpilot until the car is
   turned off and on. Toyota's own cruise command is back on the car's line at that point.

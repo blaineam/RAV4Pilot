@@ -7,7 +7,7 @@
 | Install address on the comma | `pilot.wemiller.com/rav4pilot-sunnypilot` | `pilot.wemiller.com/rav4pilot` |
 | Followed by | `follow-sunnypilot.yaml`, daily | `follow-starpilot.yaml`, daily |
 
-`pilot.wemiller.com` alone installs the branch set as `INSTALL_BRANCH` in the install address's Worker.
+`pilot.wemiller.com` alone installs the sunnypilot version. That is the branch set as `INSTALL_BRANCH` in the install address's Worker.
 
 Both read the RAV4 2023-25's front radar (Continental ARS510) and use the [radar filter](radar-filter/) with the same firmware.
 
