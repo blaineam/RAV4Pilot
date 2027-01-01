@@ -172,6 +172,12 @@ class CarInterface(CarInterfaceBase):
       if alpha_long and candidate in RADAR_ACC_CAR:
         stock_cp.flags |= ToyotaFlags.DISABLE_RADAR.value
 
+      # RAV4Pilot: silencing the radar takes Toyota's automatic emergency braking with it. This car has a filter for
+      # openpilot longitudinal, so when the filter isn't heard at startup, leave the radar on and keep Toyota's cruise
+      if candidate == CAR.TOYOTA_RAV4_TSS2_2023:
+        stock_cp.flags &= ~ToyotaFlags.DISABLE_RADAR.value
+        stock_cp.autoResumeSng = False
+
     # openpilot longitudinal enabled by default:
     #  - TSS2 cars with camera sending ACC_CONTROL where we can block it
     # openpilot longitudinal behind experimental long toggle:
