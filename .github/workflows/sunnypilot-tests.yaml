@@ -1,0 +1,80 @@
+name: RAV4 tests on sunnypilot
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref: {description: Branch or commit to test, required: true, type: string}
+  workflow_call:
+    inputs:
+      ref: {required: true, type: string}
+
+permissions:
+  contents: read
+
+jobs:
+  car:
+    name: Car code, panda safety and recorded drives
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RADAR_FILTER_CORE: ${{ github.workspace }}/automation/tools/rav4pilot/radar-filter/firmware/core
+      TOOLS: ${{ github.workspace }}/automation/tools/rav4pilot/replay
+    defaults:
+      run:
+        shell: bash
+        working-directory: car/opendbc_repo
+    steps:
+    - uses: actions/checkout@v7
+      with: {path: automation, sparse-checkout: tools/rav4pilot, persist-credentials: false}
+    - uses: actions/checkout@v7
+      with: {path: car, ref: '${{ inputs.ref }}', persist-credentials: false}
+    - run: ./setup.sh
+    - name: RAV4 with the radar filter
+      run: |
+        test -f "$RADAR_FILTER_CORE/radar_filter.c"
+        source .venv/bin/activate && export PYTHONPATH=$PWD
+        python -m unittest -v opendbc.car.toyota.tests.test_rav4pilot
+    - name: Toyota safety limits
+      if: ${{ !cancelled() }}
+      run: |
+        source .venv/bin/activate && export PYTHONPATH=$PWD
+        python -m unittest opendbc.safety.tests.test_toyota
+    - name: Recorded RAV4 drives
+      if: ${{ !cancelled() }}
+      run: |
+        source .venv/bin/activate && export PYTHONPATH=$PWD
+        python "$TOOLS/recorded_drives.py"
+    - name: All of opendbc's tests
+      if: ${{ !cancelled() }}
+      run: |
+        source .venv/bin/activate && export PYTHONPATH=$PWD
+        unittest-parallel -j4
+    - name: Lint
+      if: ${{ !cancelled() }}
+      run: |
+        source .venv/bin/activate
+        ruff check .
+
+  device:
+    name: openpilot as built for the comma
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: car
+    steps:
+    - uses: actions/checkout@v7
+      with: {path: automation, sparse-checkout: tools/rav4pilot, persist-credentials: false}
+    - uses: actions/checkout@v7
+      with: {path: car, ref: '${{ inputs.ref }}', persist-credentials: false}
+    - name: Set up Python packages
+      run: |
+        tools/setup_dependencies.sh
+        echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+        echo "PYTHONPATH=$PWD:$PWD/msgq_repo" >> "$GITHUB_ENV"
+    - name: RAV4 drive through card and radard
+      run: python ../automation/tools/rav4pilot/replay/device_replay.py
+    - name: Car and controls tests
+      if: ${{ !cancelled() }}
+      run: tools/test_runner.py openpilot/selfdrive/car/tests openpilot/selfdrive/controls/tests

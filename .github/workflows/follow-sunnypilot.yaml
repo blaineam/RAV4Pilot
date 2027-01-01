@@ -1,0 +1,109 @@
+name: follow sunnypilot
+
+# Puts RAV4Pilot's commits on sunnypilot's newest comma four release, on a branch of its own, and tests the result.
+# It never writes to sunnypilot or to the branch a car installs; see tools/rav4pilot/README.md.
+on:
+  schedule:
+    - cron: '50 10 * * *'  # daily, 2:50 AM Pacific (3:50 AM in summer)
+  workflow_dispatch:
+
+concurrency:
+  group: follow-sunnypilot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TOOL: ${{ github.workspace }}/automation/tools/rav4pilot/follow_sunnypilot.py
+
+jobs:
+  sync:
+    if: github.repository == 'blaineam/RAV4Pilot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      new: ${{ steps.check.outputs.new }}
+      version: ${{ steps.check.outputs.version }}
+      branch: ${{ steps.check.outputs.branch }}
+      result: ${{ steps.sync.outputs.result }}
+      conflicts: ${{ steps.sync.outputs.conflicts }}
+    steps:
+    - uses: actions/checkout@v7
+      with: {path: automation, sparse-checkout: tools/rav4pilot, persist-credentials: false}
+    - uses: actions/checkout@v7
+      with: {path: car, ref: sunnypilot, fetch-depth: 0, filter: 'blob:none'}
+    - name: Look for a new sunnypilot release
+      id: check
+      working-directory: car
+      run: |
+        git config --global user.name 'RAV4Pilot updates'
+        git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        python3 "$TOOL" check
+    - name: Put RAV4Pilot's commits on it
+      id: sync
+      if: steps.check.outputs.new == 'true'
+      working-directory: car
+      run: python3 "$TOOL" sync
+    - name: Push the branch
+      if: steps.sync.outputs.result == 'synced'
+      working-directory: car
+      env: {BRANCH: '${{ steps.check.outputs.branch }}'}
+      run: git push origin "HEAD:refs/heads/$BRANCH"
+
+  tests:
+    needs: sync
+    if: needs.sync.outputs.result == 'synced'
+    uses: ./.github/workflows/sunnypilot-tests.yaml
+    with:
+      ref: ${{ needs.sync.outputs.branch }}
+
+  status:
+    needs: [sync, tests]
+    if: always() && needs.sync.outputs.new == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v7
+      with: {path: automation, sparse-checkout: tools/rav4pilot, persist-credentials: false}
+    - uses: actions/checkout@v7
+      with: {path: car, ref: "${{ needs.sync.outputs.result == 'synced' && needs.sync.outputs.branch || 'sunnypilot' }}", fetch-depth: 0, filter: 'blob:none'}
+    - name: Publish the result on the sunnypilot-status branch
+      working-directory: car
+      env:
+        SYNC: ${{ needs.sync.outputs.result || needs.sync.result }}
+        TESTS: ${{ needs.tests.result }}
+        BRANCH: ${{ needs.sync.outputs.branch }}
+        VERSION: ${{ needs.sync.outputs.version }}
+        CONFLICTS: ${{ needs.sync.outputs.conflicts }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        git config user.name 'RAV4Pilot updates'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        python3 "$TOOL" check > /dev/null
+        python3 "$TOOL" report > /tmp/report.json
+        python3 -I - <<'PY' > /tmp/status.json
+        import datetime, json, os
+        e = os.environ
+        state = 'conflict' if e['SYNC'] == 'conflict' else 'ready' if (e['SYNC'], e['TESTS']) == ('synced', 'success') else 'failed'
+        print(json.dumps({'state': state, 'version': e['VERSION'], 'branch': e['BRANCH'], 'sync': e['SYNC'], 'tests': e['TESTS'],
+                          'conflicts': e['CONFLICTS'].split(), 'run': e['RUN_URL'],
+                          'checked': datetime.datetime.now(datetime.UTC).isoformat(timespec='seconds'),
+                          **json.load(open('/tmp/report.json'))}, indent=2))
+        PY
+        cat /tmp/status.json >> "$GITHUB_STEP_SUMMARY"
+        blob=$(git hash-object -w /tmp/status.json)
+        tree=$(printf '100644 blob %s\tstatus.json\n' "$blob" | git mktree)
+        parent=$(git ls-remote origin refs/heads/sunnypilot-status | cut -f1)
+        [ -z "$parent" ] || git fetch -q origin "$parent"
+        commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "sunnypilot update status")
+        git push origin "$commit:refs/heads/sunnypilot-status"
+    - name: Say what conflicted
+      if: needs.sync.outputs.result == 'conflict'
+      env: {CONFLICTS: '${{ needs.sync.outputs.conflicts }}'}
+      run: |
+        echo "::error::sunnypilot changed the same lines as RAV4Pilot in: $CONFLICTS. Nothing was changed."
+        exit 1

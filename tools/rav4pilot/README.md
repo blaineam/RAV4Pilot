@@ -1,3 +1,55 @@
+# RAV4Pilot's two versions
+
+| | On sunnypilot | On StarPilot |
+| --- | --- | --- |
+| Source branch here | `sunnypilot` | `rav4pilot` |
+| Install branch in `blaineam/openpilot` | `rav4pilot-sunnypilot` | `rav4pilot` |
+| Install address on the comma | `pilot.wemiller.com/rav4pilot-sunnypilot` | `pilot.wemiller.com/rav4pilot` |
+| Followed by | `follow-sunnypilot.yaml`, daily | `follow-starpilot.yaml`, daily |
+
+`pilot.wemiller.com` alone installs the branch set as `INSTALL_BRANCH` in the install address's Worker.
+
+Both read the RAV4 2023-25's front radar (Continental ARS510) and use the [radar filter](radar-filter/) with the same firmware.
+
+# Following sunnypilot
+
+The `sunnypilot` branch is sunnypilot's own comma four release (`release-mici`) with a few commits on top, each by its author.
+Its `RAV4PILOT.md` lists them. They are Python and DBC files only, so the panda firmware, the safety limits, the driver monitoring and every compiled
+file stay exactly sunnypilot's. `follow_sunnypilot.py` refuses anything else.
+
+`.github/workflows/follow-sunnypilot.yaml` runs every day, on the default branch (`stable`).
+
+1. If sunnypilot has a newer release, it puts the commits on it, on a new branch, `sunnypilot-sync/<release>-<sunnypilot>`. A commit that sunnypilot took over is dropped.
+2. `sunnypilot-tests.yaml` runs the RAV4, Toyota and panda safety tests, the filter's own C code against the panda, and public drives of
+   2022-25 RAV4s (x86), then openpilot's processes as built for the comma (arm64).
+3. It writes the outcome to `status.json` on the `sunnypilot-status` branch. `needs_look` lists steering, braking, panda and Toyota files that the new release changes.
+
+If sunnypilot changed the same lines, the run fails, names the files and changes nothing.
+
+Only after the owner has said yes to that exact commit, from a clone of this repository with `stable`'s tools:
+
+```bash
+python3 <stable checkout>/tools/rav4pilot/follow_sunnypilot.py publish --approved <commit> --message "sunnypilot 2026.003.000"         # dry run
+python3 <stable checkout>/tools/rav4pilot/follow_sunnypilot.py publish --approved <commit> --message "sunnypilot 2026.003.000" --push
+```
+
+## Steering limits that the sunnypilot version doesn't have
+
+The StarPilot version has its own panda firmware with steering limits from a model of the RAV4. The sunnypilot version keeps sunnypilot's. How fast
+each may turn the wheel, in degrees per second:
+
+| Speed | sunnypilot, turning in / back | StarPilot version |
+| --- | --- | --- |
+| 10 mph | 15 / 18 | 50 |
+| 20 mph | 13.5 / 17 | 50 |
+| 30 mph | 11.8 / 15.9 | 50 |
+| 45 mph | 9.3 / 14.2 | 25.8 |
+| 55 mph | 7.7 / 13.1 | 19.3 |
+| 65 mph | 7.5 / 13 | 15.6 |
+| 75 mph | 7.5 / 13 | 13.3 |
+
+The StarPilot version turns faster but allows a smaller angle at speed (50° at 30 mph, 13° at 75 mph), where sunnypilot allows 94.9° at any speed.
+
 # Following StarPilot
 
 `.github/workflows/follow-starpilot.yaml` runs every day, on the default branch (`stable`).

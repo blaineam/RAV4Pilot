@@ -1,3 +1,11 @@
+# RAV4Pilot
+
+openpilot for a 2023-25 Toyota RAV4 with its front radar read and, with a [radar filter](tools/rav4pilot/radar-filter/), openpilot's own gas and brakes.
+There are two versions: one on [sunnypilot](https://github.com/sunnypilot/sunnypilot) (branch [`sunnypilot`](../../tree/sunnypilot)) and one on
+[StarPilot](https://github.com/StarPilotHQ/StarPilot) (branch [`rav4pilot`](../../tree/rav4pilot)). [How they install, update and differ](tools/rav4pilot/README.md).
+
+This branch (`stable`) holds StarPilot with RAV4Pilot's tools. StarPilot's own readme follows.
+
 # StarPilot
 
 
