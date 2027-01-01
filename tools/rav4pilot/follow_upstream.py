@@ -5,6 +5,7 @@
   merge    merge them on a new branch, upstream-sync/<starpilot>-<rav4pilot>
   finish   commit the rebuilt device binaries on that branch and refresh prebuilt.json
   report   print the machine-readable summary of a merged branch
+  verify   check a rebuilt commit from another job before pushing it; runs nothing from it
   publish  move rav4pilot and the install branch forward; needs the approved commit
 
 Nothing here forces a push. Only `publish` writes to a branch that a car can install.
@@ -130,17 +131,35 @@ def finish(_):
   stale = [path for path in firmware if path not in changed]
   if stale or 'openpilot/common/libparams_c.so' not in changed:
     sys.exit('Not rebuilt: ' + ' '.join(stale or ['openpilot/common/libparams_c.so']))
-  wheelbase = struct.pack('<f', 2.68986)  # RAV4 steering limits from toyota.h; StarPilot's own firmware has none
-  missing = [path for path in firmware if wheelbase not in Path(path).read_bytes()]
-  if missing:
-    sys.exit('RAV4 steering limits are not in: ' + ' '.join(missing))
-  if b'ToyotaLkaSteering' not in Path('openpilot/common/libparams_c.so').read_bytes():
-    sys.exit('The LKA Steering setting is not in libparams_c.so')
+  check_binaries(firmware, lambda path: Path(path).read_bytes())
   git('add', '-u')
   subprocess.run([sys.executable, 'openpilot/common/prebuilt_manifest.py', '.'], check=True)
   git('add', 'prebuilt.json')
   git('commit', '-q', '-m', 'Rebuild panda firmware and params library for the merged source')
   subprocess.run([sys.executable, 'tools/ci/check_prebuilt_receipt.py', '--revision', 'HEAD'], check=True)
+
+
+def check_binaries(firmware, read):
+  wheelbase = struct.pack('<f', 2.68986)  # RAV4 steering limits from toyota.h; StarPilot's own firmware has none
+  missing = [path for path in firmware if wheelbase not in read(path)]
+  if not firmware or missing:
+    sys.exit('RAV4 steering limits are not in: ' + ' '.join(missing or ['any firmware']))
+  if b'ToyotaLkaSteering' not in read('openpilot/common/libparams_c.so'):
+    sys.exit('The LKA Steering setting is not in libparams_c.so')
+
+
+def verify(args):
+  """The build job runs upstream code, so what it hands back is only data: one commit on top of
+  the branch checked out here, replacing nothing but the rebuilt files."""
+  tip, new = git('rev-parse', 'HEAD'), git('rev-parse', '--verify', args.commit + '^{commit}')
+  if git('rev-list', '--parents', '-n1', new).split()[1:] != [tip]:
+    sys.exit('The rebuilt commit is not directly on top of this branch')
+  for change in lines('diff', '--raw', '--no-renames', '--no-abbrev', tip, new):
+    meta, path = change.split('\t', 1)
+    if not REBUILT.match(path) or meta.split()[1] not in ('100644', '100755'):
+      sys.exit('The rebuilt commit changes more than the compiled files: ' + path)
+  firmware = [path for path in lines('ls-tree', '-r', '--name-only', new, '--', 'panda/board/obj') if FIRMWARE.match(path)]
+  check_binaries(firmware, lambda path: subprocess.run(['git', 'cat-file', 'blob', f'{new}:{path}'], capture_output=True, check=True).stdout)
 
 
 def report(_):
@@ -178,6 +197,9 @@ if __name__ == '__main__':
   commands = parser.add_subparsers(required=True)
   for command in (check, merge, finish, report):
     commands.add_parser(command.__name__).set_defaults(run=command)
+  rebuilt = commands.add_parser('verify')
+  rebuilt.add_argument('commit')
+  rebuilt.set_defaults(run=verify)
   release = commands.add_parser('publish')
   release.add_argument('--approved', required=True, help='full commit that the owner said yes to')
   release.add_argument('--message', required=True, help='one line on what this update brings')

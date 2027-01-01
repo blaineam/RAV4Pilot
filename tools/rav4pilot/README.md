@@ -4,7 +4,8 @@
 
 1. If StarPilot's `stable` has commits that `rav4pilot` lacks, it merges them on a new branch, `upstream-sync/<starpilot>-<rav4pilot>`.
 2. It rebuilds the panda firmware and the settings library for the comma, and refuses the result unless every firmware file
-   holds RAV4Pilot's steering limits.
+   holds RAV4Pilot's steering limits. The job that builds runs the merged code with read access only; a separate job
+   checks that its commit replaces nothing but compiled files, then pushes it.
 3. It runs the Toyota safety, car and setting tests, then starts StarPilot's full `tests` and `safety qualification` workflows on that branch.
 4. It writes the outcome to `status.json` on the `update-status` branch. `needs_look` lists changed steering, braking, panda and Toyota files,
    and `suites` gets the outcome of StarPilot's own workflows when they finish.

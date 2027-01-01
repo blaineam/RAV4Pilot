@@ -10,8 +10,7 @@ on:
       branch: {required: true, type: string}
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 env:
   TOOL: ${{ github.workspace }}/automation/tools/rav4pilot/follow_upstream.py
@@ -23,10 +22,11 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     steps:
+    # This job runs the merged branch's code, so it gets no write access; `push` below does the writing.
     - uses: actions/checkout@v7
-      with: {path: automation, sparse-checkout: tools/rav4pilot}
+      with: {path: automation, sparse-checkout: tools/rav4pilot, persist-credentials: false}
     - uses: actions/checkout@v7
-      with: {path: car, ref: '${{ inputs.branch }}'}
+      with: {path: car, ref: '${{ inputs.branch }}', persist-credentials: false}
     - name: Restore the comma system libraries
       uses: actions/cache@v4
       with:
@@ -51,16 +51,42 @@ jobs:
         done
         docker run --rm -v "$PWD:/work:ro" -w /work openpilot-local-arm64-builder:latest \
           /usr/bin/python3 /work/tools/laptop_device_build/validate_params_registry.py /work
-    - name: Check, commit and push the binaries
+    - name: Check and commit the binaries
       working-directory: car
       run: |
         git config user.name 'RAV4Pilot updates'
         git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
         python3 "$TOOL" finish
-        git push origin "HEAD:refs/heads/${{ inputs.branch }}"
+        git bundle create "$RUNNER_TEMP/rebuilt.bundle" HEAD~1..HEAD
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with: {name: rebuilt, path: '${{ runner.temp }}/rebuilt.bundle', retention-days: 5}
+
+  # Runs only code from the default branch, never anything from the branch being pushed.
+  push:
+    needs: build
+    name: push rebuilt binaries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+    steps:
+    - uses: actions/checkout@v7
+      with: {path: automation, sparse-checkout: tools/rav4pilot, persist-credentials: false}
+    - uses: actions/checkout@v7
+      with: {path: car, ref: '${{ inputs.branch }}'}
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with: {name: rebuilt, path: '${{ runner.temp }}/rebuilt'}
+    - name: Check and push the commit
+      working-directory: car
+      env: {BRANCH: '${{ inputs.branch }}'}
+      run: |
+        git fetch "$RUNNER_TEMP/rebuilt/rebuilt.bundle" HEAD
+        python3 -I "$TOOL" verify FETCH_HEAD
+        git push origin "FETCH_HEAD:refs/heads/$BRANCH"
     - name: Start StarPilot's own test and safety suites on the finished branch
-      env: {GH_TOKEN: '${{ github.token }}'}
+      env: {GH_TOKEN: '${{ github.token }}', BRANCH: '${{ inputs.branch }}'}
       run: |
         for suite in tests.yaml safety.yaml; do
-          gh workflow run "$suite" -R "$GITHUB_REPOSITORY" --ref "${{ inputs.branch }}"
+          gh workflow run "$suite" -R "$GITHUB_REPOSITORY" --ref "$BRANCH"
         done

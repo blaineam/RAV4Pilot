@@ -1,0 +1,19 @@
+name: RAV4Pilot automation tests
+
+on:
+  push:
+    branches: [stable]
+    paths: ['tools/rav4pilot/**', '.github/workflows/rav4pilot-*.yaml', '.github/workflows/follow-starpilot*.yaml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v7
+      with: {sparse-checkout: tools/rav4pilot, persist-credentials: false}
+    - run: python3 -m unittest discover -v -s tools/rav4pilot
