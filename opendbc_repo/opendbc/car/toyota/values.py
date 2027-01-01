@@ -34,6 +34,13 @@ class CarControllerParams:
   )
 
   MAX_LTA_DRIVER_TORQUE_ALLOWANCE = 150  # slightly above steering pressed allows some resistance when changing lanes
+  LTA_DRIVER_BLEND_START = 40  # the stock camera starts reducing LTA PERCENTAGE here
+
+  # Release LTA while the driver turns the wheel fast or past the LTA angle range (EPS faults otherwise)
+  LTA_RELEASE_DRIVER_TORQUE = 60
+  LTA_RELEASE_RATE = 75  # deg/s, LTA commands stay below 18 deg/s
+  LTA_RELEASE_ANGLE = 90  # deg, the EPS accepts up to 94.9461
+  LTA_RELEASE_FRAMES = 25  # 0.5 s of STEERING_LTA frames
 
   def __init__(self, CP):
     if CP.flags & ToyotaFlags.RAISED_ACCEL_LIMIT:
