@@ -6,7 +6,8 @@ RAV4Pilot's sunnypilot version is a short list of commits on top of sunnypilot's
   check    say whether sunnypilot has a release that `sunnypilot` is not based on
   sync     put RAV4Pilot's commits on the new release, on sunnypilot-sync/<release>-<sunnypilot>
   report   print the machine-readable summary of the branch checked out here
-  publish  move `sunnypilot` and the install branch forward; needs the approved commit
+  propose  make the one commit that a car would install, on sunnypilot-release/<commit> in this repository
+  publish  move `sunnypilot` and the install branch forward; needs the approved commit, which is the one that propose made
 
 Nothing here forces a push. Only `publish` writes to a branch that a car can install.
 """
@@ -120,30 +121,52 @@ def report(_):
                     'own_commits': [git('log', '-1', '--format=%h %s', commit) for commit in own]}, indent=2))
 
 
+def installed():
+  """The install branch's tip, fetched, or nothing if the branch doesn't exist yet."""
+  if not git('ls-remote', '--heads', INSTALL_URL, INSTALL_BRANCH):
+    return None
+  git('fetch', '--no-tags', '--depth=1', '--filter=blob:none', INSTALL_URL, INSTALL_BRANCH)
+  return git('rev-parse', 'FETCH_HEAD')
+
+
+def propose(args):
+  fetch()
+  commit, ours = git('rev-parse', args.commit + '^{commit}'), git('rev-parse', SOURCE)
+  if commit != ours and not git('for-each-ref', '--points-at', commit, f'refs/remotes/origin/sunnypilot-sync/*-{ours[:9]}'):
+    sys.exit('That commit is not the tip of sunnypilot or of a pushed sunnypilot-sync branch based on it')
+  base = series(commit)[0]
+  if bad := touched(base, commit):
+    sys.exit('That commit changes files that must stay sunnypilot\'s: ' + ' '.join(bad))
+  previous = installed()
+  release = git('commit-tree', commit + '^{tree}', *(['-p', previous] if previous else []), stdin=(
+    f'RAV4Pilot on sunnypilot {version(base)}\n\n{args.message}\nSource: https://github.com/blaineam/RAV4Pilot/commit/{commit}\n'))
+  git('push', 'origin', f'{release}:refs/heads/sunnypilot-release/{release[:9]}')
+  outputs(release=release)
+
+
 def publish(args):
   fetch()
-  approved, ours = git('rev-parse', args.approved + '^{commit}'), git('rev-parse', SOURCE)
-  if approved not in lines('for-each-ref', '--format=%(objectname)', 'refs/remotes/origin/sunnypilot-sync/', SOURCE):
-    sys.exit('That commit is not the tip of sunnypilot or of a pushed sunnypilot-sync branch')
-  tree, base = git('rev-parse', approved + '^{tree}'), series(approved)[0]
-  if approved != ours and not git('for-each-ref', '--points-at', approved, f'refs/remotes/origin/sunnypilot-sync/*-{ours[:9]}'):
-    sys.exit('sunnypilot has moved since this update was prepared; let the next check prepare it again')
-  if bad := touched(base, approved):
-    sys.exit('That commit changes files that must stay sunnypilot\'s: ' + ' '.join(bad))
-  source = ours if approved == ours else git('commit-tree', tree, '-p', ours, '-p', approved, stdin=f'Move RAV4Pilot to sunnypilot {version(base)}\n')
-  parent = []
-  if git('ls-remote', '--heads', INSTALL_URL, INSTALL_BRANCH):
-    git('fetch', '--no-tags', '--depth=1', '--filter=blob:none', INSTALL_URL, INSTALL_BRANCH)
-    parent = ['-p', git('rev-parse', 'FETCH_HEAD')]
-  release = git('commit-tree', tree, *parent, stdin=(
-    f'RAV4Pilot on sunnypilot {version(base)}\n\n{args.message}\nSource: https://github.com/blaineam/RAV4Pilot/commit/{approved}\n'))
+  git('fetch', '--no-tags', 'origin', '+refs/heads/sunnypilot-release/*:refs/remotes/origin/sunnypilot-release/*')
+  approved, ours, previous = git('rev-parse', args.approved + '^{commit}'), git('rev-parse', SOURCE), installed()
+  if approved != args.approved or not git('for-each-ref', '--points-at', approved, 'refs/remotes/origin/sunnypilot-release/'):
+    sys.exit('Give the full commit that propose made')
+  if (git('log', '-1', '--format=%P', approved) or None) != previous:
+    sys.exit('The install branch has moved since this was proposed; propose it again')
+  source = re.search(r'^Source: \S+/commit/([0-9a-f]{40})$', git('log', '-1', '--format=%b', approved), re.MULTILINE)
+  source = git('rev-parse', source[1] + '^{commit}') if source else sys.exit('That commit names no source')
+  if git('rev-parse', source + '^{tree}') != git('rev-parse', approved + '^{tree}'):
+    sys.exit('That commit\'s files are not its source\'s')
+  if source != ours:
+    if not git('for-each-ref', '--points-at', source, f'refs/remotes/origin/sunnypilot-sync/*-{ours[:9]}'):
+      sys.exit('sunnypilot has moved since this update was prepared; let the next check prepare it again')
+    source = git('commit-tree', source + '^{tree}', '-p', ours, '-p', source, stdin=f'Move RAV4Pilot to sunnypilot {version(series(source)[0])}\n')
   if not args.push:
-    print(f'Dry run. Would move sunnypilot to {source} and {INSTALL_URL} {INSTALL_BRANCH} to {release} (files {tree})')
+    print(f'Dry run. Would move sunnypilot to {source} and {INSTALL_URL} {INSTALL_BRANCH} from {previous} to {approved}')
     return
   if source != ours:
     git('push', 'origin', f'{source}:refs/heads/sunnypilot')
-  git('push', INSTALL_URL, f'{release}:refs/heads/{INSTALL_BRANCH}')
-  print(f'Published {release} (files {tree})')
+  git('push', INSTALL_URL, f'{approved}:refs/heads/{INSTALL_BRANCH}')
+  print(f'Published {approved}')
 
 
 if __name__ == '__main__':
@@ -151,9 +174,12 @@ if __name__ == '__main__':
   commands = parser.add_subparsers(required=True)
   for command in (check, sync, report):
     commands.add_parser(command.__name__).set_defaults(run=command)
+  proposal = commands.add_parser('propose')
+  proposal.add_argument('commit', help='tip of sunnypilot or of a sunnypilot-sync branch')
+  proposal.add_argument('--message', required=True, help='one line on what this update brings')
+  proposal.set_defaults(run=propose)
   release = commands.add_parser('publish')
   release.add_argument('--approved', required=True, help='full commit that the owner said yes to')
-  release.add_argument('--message', required=True, help='one line on what this update brings')
   release.add_argument('--push', action='store_true', help='without it, only say what would move')
   release.set_defaults(run=publish)
   arguments = parser.parse_args()

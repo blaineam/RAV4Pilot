@@ -104,35 +104,44 @@ class FollowTest(unittest.TestCase):
     with self.assertRaises(SystemExit):
       self.prepare({CAR: 'a\nb\nc\nd\ne\nf\ng\n', 'panda/fw.signed': '1', 'other': '2'})
     with self.assertRaises(SystemExit):
-      self.run_command(follow_sunnypilot.publish, approved=git('rev-parse', 'origin/sunnypilot'), message='m', push=True)
-    self.assertFalse(self.head(follow_sunnypilot.INSTALL_URL, follow_sunnypilot.INSTALL_BRANCH))
+      self.run_command(follow_sunnypilot.propose, commit=git('rev-parse', 'origin/sunnypilot'), message='m')
 
   def test_publish_keeps_both_histories(self):
     install = follow_sunnypilot.INSTALL_URL, follow_sunnypilot.INSTALL_BRANCH
-    self.run_command(follow_sunnypilot.publish, approved=self.ours, message='m', push=False)
+    first = self.run_command(follow_sunnypilot.propose, commit=self.ours, message='first')['release']
+    self.run_command(follow_sunnypilot.publish, approved=first, push=False)
     self.assertFalse(self.head(*install))
-    self.run_command(follow_sunnypilot.publish, approved=self.ours, message='first', push=True)
-    first = self.head(*install)
-    self.assertTrue(first)
+    self.run_command(follow_sunnypilot.publish, approved=first, push=True)
+    self.assertEqual(self.head(*install), first)
     self.assertEqual(self.head('origin', 'sunnypilot'), self.ours)
 
     self.prepare({CAR: 'new\nb\nc\nd\ne\nf\ng\n'})
-    approved = git('rev-parse', 'HEAD')
-    self.run_command(follow_sunnypilot.publish, approved=approved, message='second', push=True)
-    git('fetch', '-q', *install)
-    self.assertEqual(git('log', '-1', '--format=%P', 'FETCH_HEAD'), first)
-    self.assertEqual(git('rev-parse', 'FETCH_HEAD^{tree}'), git('rev-parse', approved + '^{tree}'))
-    source = self.head('origin', 'sunnypilot')
-    self.assertEqual(git('log', '-1', '--format=%P', source), f'{self.ours} {approved}')
+    source = git('rev-parse', 'HEAD')
+    second = self.run_command(follow_sunnypilot.propose, commit=source, message='second')['release']
+    self.run_command(follow_sunnypilot.publish, approved=second, push=True)
+    self.assertEqual(self.head(*install), second)
+    self.assertEqual(git('log', '-1', '--format=%P', second), first)
+    self.assertEqual(git('rev-parse', second + '^{tree}'), git('rev-parse', source + '^{tree}'))
+    self.assertEqual(git('log', '-1', '--format=%P', self.head('origin', 'sunnypilot')), f'{self.ours} {source}')
     self.assertEqual(self.run_command(follow_sunnypilot.check)['new'], 'false')
 
     # the next release starts from the published one
     self.prepare({CAR: 'newer\nb\nc\nd\ne\nf\ng\n'}, '3')
     self.assertEqual(Path(CAR).read_text(), 'newer\nb\nc\nd\ne\nf\nours\n')
 
-  def test_only_a_pushed_tip_can_be_published(self):
+  def test_only_a_proposed_commit_can_be_published(self):
     with self.assertRaises(SystemExit):
-      self.run_command(follow_sunnypilot.publish, approved=self.old, message='m', push=True)
+      self.run_command(follow_sunnypilot.propose, commit=self.old, message='m')
+    for commit in (self.old, self.ours):
+      with self.assertRaises(SystemExit):
+        self.run_command(follow_sunnypilot.publish, approved=commit, push=True)
+
+  def test_an_outdated_proposal_is_refused(self):
+    old = self.run_command(follow_sunnypilot.propose, commit=self.ours, message='old')['release']
+    new = self.run_command(follow_sunnypilot.propose, commit=self.ours, message='new')['release']
+    self.run_command(follow_sunnypilot.publish, approved=new, push=True)
+    with self.assertRaises(SystemExit):
+      self.run_command(follow_sunnypilot.publish, approved=old, push=True)
 
 
 if __name__ == '__main__':

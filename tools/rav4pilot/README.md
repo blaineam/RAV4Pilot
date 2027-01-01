@@ -24,14 +24,33 @@ file stay exactly sunnypilot's. `follow_sunnypilot.py` refuses anything else.
    2022-25 RAV4s (x86), then openpilot's processes as built for the comma (arm64).
 3. It writes the outcome to `status.json` on the `sunnypilot-status` branch. `needs_look` lists steering, braking, panda and Toyota files that the new release changes.
 
-If sunnypilot changed the same lines, the run fails, names the files and changes nothing.
+4. If the tests pass, it makes the one commit that a car would install, on `sunnypilot-release/<commit>` in this repository. `release` in `status.json` names it.
+
+If sunnypilot changed the same lines, the run fails, names the files and changes nothing. The workflow never writes to `sunnypilot` or to `blaineam/openpilot`.
 
 Only after the owner has said yes to that exact commit, from a clone of this repository with `stable`'s tools:
 
 ```bash
-python3 <stable checkout>/tools/rav4pilot/follow_sunnypilot.py publish --approved <commit> --message "sunnypilot 2026.003.000"         # dry run
-python3 <stable checkout>/tools/rav4pilot/follow_sunnypilot.py publish --approved <commit> --message "sunnypilot 2026.003.000" --push
+python3 <stable checkout>/tools/rav4pilot/follow_sunnypilot.py publish --approved <commit>         # dry run
+python3 <stable checkout>/tools/rav4pilot/follow_sunnypilot.py publish --approved <commit> --push
 ```
+
+To make that commit by hand, for a change on `sunnypilot` itself: `follow_sunnypilot.py propose <tip of sunnypilot> --message "<what it brings>"`.
+
+# Switching a comma over SSH
+
+[comma/switch.sh](comma/switch.sh) moves a comma from the StarPilot version to the sunnypilot version and back. Each version deletes the settings it
+doesn't know when it starts, so the script keeps them, with the old install and the old OS.
+
+```bash
+scp tools/rav4pilot/comma/switch.sh comma@<comma>:/data/switch.sh
+ssh comma@<comma> bash /data/switch.sh status
+ssh comma@<comma> bash /data/switch.sh prepare <commit>   # downloads that commit and its OS; changes nothing that runs
+ssh comma@<comma> bash /data/switch.sh install <commit>   # switches and reboots
+ssh comma@<comma> bash /data/switch.sh back               # puts everything back and reboots
+```
+
+It refuses while the car is on, and refuses any commit but the one given. Installing from the address on the comma's own setup screen works too, but keeps no way back.
 
 ## Steering limits that the sunnypilot version doesn't have
 

@@ -85,12 +85,17 @@ jobs:
         git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
         python3 "$TOOL" check > /dev/null
         python3 "$TOOL" report > /tmp/report.json
+        release=
+        if [ "$TESTS" = success ]; then
+          release=$(python3 "$TOOL" propose HEAD --message "Moves to sunnypilot $VERSION." | sed -n 's/^release=//p')
+        fi
+        export RELEASE="$release"
         python3 -I - <<'PY' > /tmp/status.json
         import datetime, json, os
         e = os.environ
         state = 'conflict' if e['SYNC'] == 'conflict' else 'ready' if (e['SYNC'], e['TESTS']) == ('synced', 'success') else 'failed'
         print(json.dumps({'state': state, 'version': e['VERSION'], 'branch': e['BRANCH'], 'sync': e['SYNC'], 'tests': e['TESTS'],
-                          'conflicts': e['CONFLICTS'].split(), 'run': e['RUN_URL'],
+                          'release': e['RELEASE'], 'conflicts': e['CONFLICTS'].split(), 'run': e['RUN_URL'],
                           'checked': datetime.datetime.now(datetime.UTC).isoformat(timespec='seconds'),
                           **json.load(open('/tmp/report.json'))}, indent=2))
         PY
