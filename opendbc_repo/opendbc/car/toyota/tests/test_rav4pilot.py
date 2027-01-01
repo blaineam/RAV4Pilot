@@ -321,7 +321,8 @@ class TestFilterWithPanda(unittest.TestCase):
     self.assertAlmostEqual(self.on_car_bus[0x2FF], 1000, delta=2)
 
   def test_short_stutter_is_covered_by_the_filter(self):
-    self._drive(10_000, lambda ms: ms % 2000 > 110, start=150)
+    # openpilot sends every 30 ms, so 60 ms without it leaves a gap of up to 130 ms. The filter waits 150 ms.
+    self._drive(10_000, lambda ms: ms < 100 or ms % 2000 > 60, start=10)
     self.assertFalse(self.safety.get_relay_malfunction())
 
   def test_panda_stops_openpilot_when_the_radars_command_comes_back(self):
