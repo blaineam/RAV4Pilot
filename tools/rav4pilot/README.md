@@ -50,7 +50,7 @@ ssh comma@<comma> bash /data/switch.sh install <commit>   # switches and reboots
 ssh comma@<comma> bash /data/switch.sh back               # puts everything back and reboots
 ```
 
-It refuses while the car is on, and refuses any commit but the one given. Installing from the address on the comma's own setup screen works too, but keeps no way back.
+[comma/INSTALL.md](comma/INSTALL.md) has the whole procedure, with what to read back at each step. The script refuses while the car is on, and refuses any commit but the one given. Installing from the address on the comma's own setup screen works too, but keeps no way back.
 
 ## Steering limits that the sunnypilot version doesn't have
 
